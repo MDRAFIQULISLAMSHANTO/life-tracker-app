@@ -1,11 +1,39 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { accountHref, ledgerHref } from '../../../lib/links'
 import Link from 'next/link'
 import { ArrowDownCircle, ArrowUpCircle, ArrowLeftRight, X, CreditCard, Building2, ChevronRight } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, creditOwed } from '../../../context/FinanceContext'
 import { formatCurrency } from '../../../utils/formatters'
+import AccountBalanceChart from '../../../components/charts/AccountBalanceChart'
+import TransactionEditSheet from '../../../components/finance/TransactionEditSheet'
+import { SegmentedControl } from '../../../components/ui'
+import MonthlyTrendChart from '../../../components/charts/MonthlyTrendChart'
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** Money into and out of one account per month — transfers included, they move this account. */
+function accountFlow(transactions, accountId, endMonthKey, count = 6) {
+  const [ey, em] = endMonthKey.split('-').map(Number)
+  const now = new Date(ey, em - 1, 1)
+  const rows = Array.from({ length: count }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - count + 1 + i, 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    return { key, label: MONTH_SHORT[d.getMonth()], fullLabel: `${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`, income: 0, expense: 0 }
+  })
+  const byKey = new Map(rows.map((r) => [r.key, r]))
+  transactions.forEach((t) => {
+    if (t.accountId !== accountId) return
+    const r = byKey.get(String(t.date || '').slice(0, 7))
+    if (!r) return
+    if (t.type === 'expense') r.expense += Number(t.amount || 0)
+    else r.income += Number(t.amount || 0)
+  })
+  return rows
+}
 
 const CARD_GRADIENTS = [
   'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -18,11 +46,13 @@ const CARD_GRADIENTS = [
 
 const CREDIT_GRADIENT = 'linear-gradient(135deg, #1f2937 0%, #374151 55%, #4b5563 100%)'
 
-function computeBalances({ accounts, transactions }) {
+/** Balances at the end of `asOf` (YYYY-MM-DD), or today's when it's omitted. */
+function computeBalances({ accounts, transactions, asOf }) {
   const b = {}
   accounts.forEach((a) => { b[a.id] = Number(a.startingBalance || 0) })
   transactions.forEach((t) => {
     if (!t.accountId || b[t.accountId] === undefined) return
+    if (asOf && t.date > asOf) return
     const amt = Number(t.amount || 0)
     if (t.type === 'expense') b[t.accountId] -= amt
     else b[t.accountId] += amt
@@ -30,14 +60,37 @@ function computeBalances({ accounts, transactions }) {
   return b
 }
 
+// useSearchParams needs a Suspense boundary on a statically rendered route.
 export default function AccountsPage() {
-  const { user, loading } = useAuth()
-  const { currency, accounts, transactions, transferFunds } = useFinance()
+  return (
+    <Suspense fallback={null}>
+      <Accounts />
+    </Suspense>
+  )
+}
 
-  const balances = useMemo(() => computeBalances({ accounts, transactions }), [accounts, transactions])
+function Accounts() {
+  const router = useRouter()
+  const params = useSearchParams()
+  const { user, loading } = useAuth()
+  const { currency, accounts, transactions, transferFunds, ledgerMonthKey, monthEnd, isPastMonth } = useFinance()
+  const [txScope, setTxScope] = useState('month')
+
+  // Follow the month in the top bar: a past month shows balances as they stood at its end.
+  const balances = useMemo(
+    () => computeBalances({ accounts, transactions, asOf: isPastMonth ? monthEnd : undefined }),
+    [accounts, transactions, isPastMonth, monthEnd]
+  )
   const total = useMemo(() => Object.values(balances).reduce((s, v) => s + Number(v || 0), 0), [balances])
 
-  const [active, setActive] = useState(() => accounts[0]?.id || '')
+  const [active, setActive] = useState(() => params.get('acc') || accounts[0]?.id || '')
+  // Accounts load after mount; follow the link's account, or fall back to the first.
+  const accParam = params.get('acc')
+  useEffect(() => {
+    if (accParam && accounts.some((a) => a.id === accParam)) setActive(accParam)
+    else if (!accounts.some((a) => a.id === active) && accounts[0]) setActive(accounts[0].id)
+  }, [accParam, accounts]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [editTx, setEditTx] = useState(null)
   const [transferOpen, setTransferOpen] = useState(false)
   const [fromId, setFromId] = useState(() => accounts[0]?.id || '')
   const [toId, setToId] = useState(() => accounts[1]?.id || accounts[0]?.id || '')
@@ -47,11 +100,16 @@ export default function AccountsPage() {
   const [transferMsg, setTransferMsg] = useState('')
 
   const activeTx = useMemo(() =>
-    transactions.filter((t) => t.accountId === active).sort((a, b) => new Date(b.date) - new Date(a.date)),
-    [transactions, active]
+    transactions
+      .filter((t) => t.accountId === active && (txScope === 'all' || String(t.date || '').slice(0, 7) === ledgerMonthKey))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    [transactions, active, txScope, ledgerMonthKey]
   )
 
   const activeAccount = accounts.find((a) => a.id === active)
+  const flow = useMemo(() => accountFlow(transactions, active, ledgerMonthKey), [transactions, active, ledgerMonthKey])
+  const assets = useMemo(() => accounts.filter((a) => a.kind !== 'credit').reduce((s, a) => s + Number(balances[a.id] || 0), 0), [accounts, balances])
+  const debt = useMemo(() => accounts.filter((a) => a.kind === 'credit').reduce((s, a) => s + creditOwed(balances[a.id]), 0), [accounts, balances])
 
   const handleTransfer = (e) => {
     e.preventDefault()
@@ -102,7 +160,7 @@ export default function AccountsPage() {
             </button>
           )}
           <div className="glass-card !p-4">
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-0.5" style={{ color: 'var(--text-3)' }}>Total</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest mb-0.5" style={{ color: 'var(--text-3)' }}>{isPastMonth ? `Total at end of ${ledgerMonthKey}` : 'Total'}</p>
             <p className="text-xl font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{formatCurrency(total, currency)}</p>
           </div>
         </div>
@@ -192,12 +250,38 @@ export default function AccountsPage() {
         </div>
       )}
 
+      {/* Breakdown */}
+      {accounts.length > 0 && (
+        <>
+          {debt > 0 && (
+            <div className="grid grid-cols-3 gap-3">
+              {[['Cash & bank', assets, 'var(--text-1)'], ['Card debt', debt, 'var(--danger)'], ['Net worth', assets - debt, assets - debt >= 0 ? 'var(--success)' : 'var(--danger)']].map(([l, v, c]) => (
+                <div key={l} className="glass-card !p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>{l}</p>
+                  <p className="text-base sm:text-lg font-extrabold tabular-nums truncate" style={{ color: c }}>{formatCurrency(v, currency)}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <AccountBalanceChart rows={accounts.map((a) => ({ ...a, balance: Number(balances[a.id] || 0) }))} currency={currency}
+              onSelect={(row) => (row.kind === 'credit' ? router.push(accountHref(row)) : setActive(row.id))} />
+            <MonthlyTrendChart data={flow} currency={currency} title={`${activeAccount?.name || 'Account'} — 6 months`} subtitle="In and out of this account · tap a month"
+              onSelect={(row) => router.push(ledgerHref({ month: row.key, account: active }))} />
+          </div>
+        </>
+      )}
+
       {/* Transaction list for active account */}
       <div className="glass-card">
         <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-base font-bold" style={{ color: 'var(--text-1)' }}>
-            {activeAccount?.name || 'Account'} — Transactions
-          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-base font-bold" style={{ color: 'var(--text-1)' }}>
+              {activeAccount?.name || 'Account'} — Transactions
+            </h2>
+            <SegmentedControl size="sm" value={txScope} onChange={setTxScope}
+              options={[{ value: 'month', label: ledgerMonthKey }, { value: 'all', label: 'All' }]} />
+          </div>
           {activeAccount?.kind === 'credit' && (
             <Link
               href={`/dashboard/cards/${activeAccount.id}`}
@@ -226,7 +310,7 @@ export default function AccountsPage() {
               const Icon = isTransfer ? ArrowLeftRight : isExp ? ArrowDownCircle : ArrowUpCircle
 
               return (
-                <div key={t.id} className="item-row flex items-center gap-3">
+                <div key={t.id} onClick={() => setEditTx(t)} className="item-row flex items-center gap-3 cursor-pointer">
                   <div className="icon-circle" style={{ background: iconBg }}>
                     <Icon className="w-4 h-4" style={{ color: iconColor }} />
                   </div>
@@ -327,6 +411,7 @@ export default function AccountsPage() {
           </div>
         </div>
       )}
+      <TransactionEditSheet open={!!editTx} tx={editTx ? transactions.find((x) => x.id === editTx.id) || null : null} onClose={() => setEditTx(null)} />
     </div>
   )
 }

@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { accountHref } from '../../lib/links'
 import { usePrivacy } from '../../context/PrivacyContext'
 
 const CARD_GRADIENTS = [
@@ -131,7 +133,8 @@ const CARD_H = 46
 // Stack total height: first card + (n-1) cards with -2px overlap
 function stackHeight(n) { return n > 0 ? CARD_H + Math.max(0, n - 1) * (CARD_H - 2) : 0 }
 
-export default function WalletCard({ accountBalances, totalBalance, currency, formatCurrency, monthNet = 0, monthIncome = 0 }) {
+export default function WalletCard({ accountBalances, totalBalance, currency, formatCurrency, monthNet = 0, monthIncome = 0, periodLabel = 'this month' }) {
+  const router = useRouter()
   const [themeIdx,  setThemeIdx]  = useState(3)
   // Shared with the rest of the dashboard: one eye hides every figure.
   const { revealed, setRevealed } = usePrivacy()
@@ -237,7 +240,13 @@ export default function WalletCard({ accountBalances, totalBalance, currency, fo
             <div
               key={acc.id}
               ref={el => { cardEls.current[i] = el }}
+              role="link"
+              tabIndex={0}
+              onClick={() => router.push(accountHref(acc))}
+              onKeyDown={(e) => { if (e.key === 'Enter') router.push(accountHref(acc)) }}
+              aria-label={`Open ${acc.name}`}
               style={{
+                cursor: 'pointer',
                 marginTop: i === 0 ? 0 : -2,
                 position: 'relative',
                 zIndex: i + 1,
@@ -411,8 +420,8 @@ export default function WalletCard({ accountBalances, totalBalance, currency, fo
                 </div>
                 <span style={{ fontSize: 13, color: theme.subColor, fontWeight: 500 }}>
                   {revealed
-                    ? `(${isPositive ? '+' : '-'}${formatCurrency(Math.abs(monthNet), currency)}) this month`
-                    : '(•••) this month'}
+                    ? `(${isPositive ? '+' : '-'}${formatCurrency(Math.abs(monthNet), currency)}) ${periodLabel}`
+                    : `(•••) ${periodLabel}`}
                 </span>
               </div>
             )}

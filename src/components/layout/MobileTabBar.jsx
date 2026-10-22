@@ -27,13 +27,18 @@ const TABS = [
 ]
 
 function TransactionForm({ type, onClose }) {
-  const { incomeCategories, expenseCategories, accounts, addTransaction, currency } = useFinance()
+  const { incomeCategories, expenseCategories, accounts, addTransaction, currency, defaultEntryDate } = useFinance()
   const categories = type === 'income' ? incomeCategories : expenseCategories
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState(categories[0] || 'Other')
   const [description, setDescription] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [accountId, setAccountId] = useState(accounts[0]?.id || '')
+  const [date, setDate] = useState(defaultEntryDate)
+  // Same remembered account as the desktop Quick Add.
+  const [accountId, setAccountId] = useState(() => {
+    let last = ''
+    try { last = localStorage.getItem('livio_quickadd_account') || '' } catch { /* private mode */ }
+    return accounts.some((a) => a.id === last) ? last : (accounts.find((a) => a.kind !== 'credit')?.id || accounts[0]?.id || '')
+  })
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
 
@@ -47,6 +52,7 @@ function TransactionForm({ type, onClose }) {
       setError(r.error || 'Failed')
       return
     }
+    try { localStorage.setItem('livio_quickadd_account', accountId) } catch { /* private mode */ }
     setToast(`${formatCurrency(Number(amount), currency)} · ${category}`)
     setTimeout(onClose, 1200)
   }

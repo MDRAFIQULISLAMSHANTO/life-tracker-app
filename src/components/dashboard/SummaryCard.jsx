@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import { usePrivacy } from '../../context/PrivacyContext'
 
@@ -36,14 +37,14 @@ function Sparkline({ points, color }) {
  * area under the value. It carries shape only — no figures — so it stays
  * visible while the value itself is masked.
  */
-function SummaryCard({ title, value, change, changeType, icon: Icon, sensitive = true, spark, sparkColor = 'var(--accent)' }) {
+function SummaryCard({ title, value, change, changeType, icon: Icon, sensitive = true, spark, sparkColor = 'var(--accent)', href }) {
   const { mask } = usePrivacy()
   const isPositive = changeType === 'positive'
   const isNegative = changeType === 'negative'
   const TrendIcon = isPositive ? TrendingUp : isNegative ? TrendingDown : null
   const trendColor = isPositive ? '#10b981' : isNegative ? '#f43f5e' : 'var(--text-3)'
 
-  return (
+  const card = (
     <div
       className="glass-card h-full transition-all duration-200"
       style={{ padding: '1.1rem' }}
@@ -69,6 +70,7 @@ function SummaryCard({ title, value, change, changeType, icon: Icon, sensitive =
       {spark && <Sparkline points={spark} color={sparkColor} />}
     </div>
   )
+  return href ? <Link href={href} className="block h-full">{card}</Link> : card
 }
 
 export default SummaryCard

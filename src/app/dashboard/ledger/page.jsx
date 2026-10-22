@@ -1,13 +1,17 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeftRight, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { ArrowLeftRight, Camera, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, isTransferTx } from '../../../context/FinanceContext'
 import { usePrivacy } from '../../../context/PrivacyContext'
 import { formatCurrency } from '../../../utils/formatters'
 import TransactionEditSheet from '../../../components/finance/TransactionEditSheet'
+import ImportSheet from '../../../components/finance/ImportSheet'
+import CaptureSheet from '../../../components/ai/CaptureSheet'
+import { accountHref } from '../../../lib/links'
 import { Button, Card, Field, Input, PageHeader, SegmentedControl, Select, StatTile } from '../../../components/ui'
 
 const labelCls = 'block text-xs font-bold mb-1.5 uppercase tracking-wide'
@@ -22,11 +26,24 @@ const labelStyle = { color: 'var(--text-3)' }
  * money". So this is one list with a direction filter, and search that works
  * across every month rather than only the one the ledger is parked on.
  */
+// useSearchParams needs a Suspense boundary on a statically rendered route.
 export default function LedgerPage() {
+  return (
+    <Suspense fallback={null}>
+      <Ledger />
+    </Suspense>
+  )
+}
+
+function Ledger() {
   const { user, loading } = useAuth()
+  const router = useRouter()
+  const params = useSearchParams()
   const {
     currency,
     ledgerMonthKey,
+    setLedgerMonthKey,
+    defaultEntryDate,
     expenseCategories,
     incomeCategories,
     otherCategories,
@@ -37,16 +54,37 @@ export default function LedgerPage() {
   } = useFinance()
   const { mask } = usePrivacy()
 
-  const [direction, setDirection] = useState('all')
-  const [scope, setScope] = useState('month')
-  const [search, setSearch] = useState('')
+  // Filters arrive in the URL from drill-downs (a chart bar, an account, a category).
+  const [direction, setDirection] = useState(() => (['income', 'expense'].includes(params.get('type')) ? params.get('type') : 'all'))
+  const [scope, setScope] = useState(() => (params.get('scope') === 'all' ? 'all' : 'month'))
+  const [search, setSearch] = useState(() => params.get('q') || '')
+  const [categoryFilter, setCategoryFilter] = useState(() => params.get('category') || '')
+  const [accountFilter, setAccountFilter] = useState(() => params.get('account') || '')
   const [editing, setEditing] = useState(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const [captureOpen, setCaptureOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
+
+  // A month in the link moves the whole app to that month, like the top bar does.
+  const monthParam = params.get('month')
+  useEffect(() => {
+    if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) setLedgerMonthKey(monthParam)
+  }, [monthParam]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Follow the month in the top bar so a new entry shows up where you're looking.
+  useEffect(() => { setDate(defaultEntryDate) }, [defaultEntryDate])
+
+  const clearFilters = () => {
+    setDirection('all'); setCategoryFilter(''); setAccountFilter(''); setSearch('')
+    router.replace('/dashboard/ledger')
+  }
+  const accountName = (id) => accounts.find((a) => a.id === id)?.name || ''
 
   const [type, setType] = useState('expense')
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('')
   const [description, setDescription] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState('')
   const [accountId, setAccountId] = useState('')
   const [submitError, setSubmitError] = useState('')
 
@@ -58,6 +96,8 @@ export default function LedgerPage() {
     return transactions
       .filter((t) => (t.type === 'income' || t.type === 'expense'))
       .filter((t) => (direction === 'all' ? true : t.type === direction))
+      .filter((t) => (!categoryFilter || t.category === categoryFilter))
+      .filter((t) => (!accountFilter || t.accountId === accountFilter))
       // Searching only within one month is what made "what did I spend on food
       // this year" unanswerable, so any query widens the scope automatically.
       .filter((t) => (scope === 'all' || q ? true : String(t.date || '').slice(0, 7) === ledgerMonthKey))
@@ -70,7 +110,7 @@ export default function LedgerPage() {
         )
       })
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-  }, [transactions, direction, scope, search, ledgerMonthKey])
+  }, [transactions, direction, scope, search, ledgerMonthKey, categoryFilter, accountFilter])
 
   const totals = useMemo(() => {
     // Transfers stay listed but don't count as earning or spending.
@@ -104,9 +144,11 @@ export default function LedgerPage() {
         subtitle={`Everything in and out — ${scopeLabel}`}
         icon={ArrowLeftRight}
         actions={
-          <Link href="/dashboard/settings">
-            <Button variant="secondary" size="sm">Manage categories</Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setFormOpen((o) => !o)}><Plus className="w-3.5 h-3.5" /> Add</Button>
+            <Button size="sm" variant="secondary" onClick={() => setCaptureOpen(true)}><Camera className="w-3.5 h-3.5" /> Scan / speak</Button>
+            <Button size="sm" variant="secondary" onClick={() => setImportOpen(true)}><Upload className="w-3.5 h-3.5" /> Import</Button>
+          </div>
         }
       />
 
@@ -122,6 +164,7 @@ export default function LedgerPage() {
       </div>
 
       {/* Add */}
+      {formOpen && (
       <Card>
         <form onSubmit={submit} className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="md:col-span-2">
@@ -177,6 +220,7 @@ export default function LedgerPage() {
           </div>
         </form>
       </Card>
+      )}
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -190,6 +234,16 @@ export default function LedgerPage() {
             aria-label="Search transactions"
             style={{ paddingLeft: '2.25rem' }}
           />
+        </div>
+        <div className="flex gap-2">
+          <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Category" style={{ minHeight: 36, fontSize: 13 }}>
+            <option value="">All categories</option>
+            {[...new Set([...expenseCategories, ...incomeCategories, ...otherCategories])].map((c) => <option key={c} value={c}>{c}</option>)}
+          </Select>
+          <Select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} aria-label="Account" style={{ minHeight: 36, fontSize: 13 }}>
+            <option value="">All accounts</option>
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </Select>
         </div>
         <SegmentedControl
           size="sm"
@@ -212,6 +266,17 @@ export default function LedgerPage() {
         />
       </div>
 
+      {(categoryFilter || accountFilter || direction !== 'all' || searching) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>Filtered:</span>
+          {direction !== 'all' && <FilterChip label={direction === 'income' ? 'Money in' : 'Money out'} onClear={() => setDirection('all')} />}
+          {categoryFilter && <FilterChip label={categoryFilter} onClear={() => setCategoryFilter('')} />}
+          {accountFilter && <FilterChip label={accountName(accountFilter) || 'Account'} onClear={() => setAccountFilter('')} />}
+          {searching && <FilterChip label={`“${search.trim()}”`} onClear={() => setSearch('')} />}
+          <button type="button" onClick={clearFilters} className="text-xs font-bold underline" style={{ color: 'var(--accent)' }}>Clear all</button>
+        </div>
+      )}
+
       {/* Table */}
       <div className="glass-card overflow-hidden" style={{ padding: 0 }}>
         {rows.length === 0 ? (
@@ -232,9 +297,17 @@ export default function LedgerPage() {
               </thead>
               <tbody>
                 {rows.map((t) => (
-                  <tr key={t.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
+                  <tr key={t.id} onClick={() => setEditing(t)} className="cursor-pointer transition-colors hover:bg-[var(--input-bg)]" style={{ borderBottom: '1px solid var(--card-border)' }}>
                     <td className="whitespace-nowrap px-4 py-3 text-xs" style={{ color: 'var(--text-3)' }}>{t.date}</td>
-                    <td className="px-4 py-3 font-semibold" style={{ color: 'var(--text-1)' }}>{t.category}</td>
+                    <td className="px-4 py-3" style={{ color: 'var(--text-1)' }}>
+                      <span className="font-semibold">{t.category}</span>
+                      {accountName(t.accountId) && (
+                        <Link href={accountHref(accounts.find((a) => a.id === t.accountId))} onClick={(e) => e.stopPropagation()}
+                          className="block text-[11px] hover:underline" style={{ color: 'var(--text-3)' }}>
+                          {accountName(t.accountId)}
+                        </Link>
+                      )}
+                    </td>
                     <td className="max-w-[220px] truncate px-4 py-3" style={{ color: 'var(--text-2)' }}>
                       {t.description || '—'}
                     </td>
@@ -243,7 +316,7 @@ export default function LedgerPage() {
                       {mask(`${t.type === 'income' ? '+' : '−'}${formatCurrency(Number(t.amount || 0), currency)}`)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="ml-auto flex items-center justify-end gap-1.5">
+                      <div className="ml-auto flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                         <button type="button" onClick={() => setEditing(t)} aria-label="Edit entry"
                           className="flex h-8 w-8 items-center justify-center rounded-lg transition-opacity hover:opacity-70"
                           style={{ background: 'var(--input-bg)', color: 'var(--text-2)' }}>
@@ -264,7 +337,19 @@ export default function LedgerPage() {
         )}
       </div>
 
+      {importOpen && <ImportSheet open onClose={() => setImportOpen(false)} defaultAccountId={accountFilter || undefined} />}
+      {captureOpen && <CaptureSheet open onClose={() => setCaptureOpen(false)} />}
       <TransactionEditSheet open={!!editing} tx={editing} onClose={() => setEditing(null)} />
     </div>
+  )
+}
+
+function FilterChip({ label, onClear }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full pl-3 pr-1.5 py-1 text-xs font-bold"
+      style={{ background: 'rgba(var(--accent-rgb),0.10)', color: 'var(--accent)' }}>
+      {label}
+      <button type="button" onClick={onClear} aria-label={`Remove ${label} filter`} className="rounded-full p-0.5 hover:opacity-70"><X className="w-3 h-3" /></button>
+    </span>
   )
 }

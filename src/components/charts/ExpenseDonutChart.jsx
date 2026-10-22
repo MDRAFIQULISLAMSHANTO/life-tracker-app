@@ -8,7 +8,7 @@ import { foldToTopN, makeCategoryScale, otherColor } from '../../lib/chartColors
 
 
 
-function ExpenseDonutChart({ data = [] }) {
+function ExpenseDonutChart({ data = [], title = 'Expense Breakdown', subtitle = 'By category', onSelect }) {
   const { theme } = useTheme()
   const { currency, expenseCategories, otherCategories } = useFinance()
   // Colours come from the master category list so the chart's own subset
@@ -38,9 +38,9 @@ function ExpenseDonutChart({ data = [] }) {
   return (
     <div className="dashboard-glass-card">
       <div className="mb-5">
-        <h3 className="text-base font-bold mb-1" style={{ color: 'var(--text-1)' }}>Expense Breakdown</h3>
+        <h3 className="text-base font-bold mb-1" style={{ color: 'var(--text-1)' }}>{title}</h3>
         <div className="flex items-center justify-between">
-          <span className="text-xs" style={{ color: 'var(--text-2)' }}>By category</span>
+          <span className="text-xs" style={{ color: 'var(--text-2)' }}>{subtitle}</span>
           <span className="text-xs font-bold" style={{ color: 'var(--text-1)' }}>{formatCurrency(total, currency)}</span>
         </div>
       </div>
@@ -60,7 +60,9 @@ function ExpenseDonutChart({ data = [] }) {
                   paddingAngle={3}
                 >
                   {rows.map((entry) => (
-                    <Cell key={`cell-${entry.name}`} fill={colorFor(entry)} />
+                    <Cell key={`cell-${entry.name}`} fill={colorFor(entry)}
+                      onClick={onSelect && !entry.__isOther ? () => onSelect(entry.name) : undefined}
+                      style={onSelect && !entry.__isOther ? { cursor: 'pointer', outline: 'none' } : { outline: 'none' }} />
                   ))}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
@@ -73,7 +75,8 @@ function ExpenseDonutChart({ data = [] }) {
               return (
                 <div
                   key={item.name}
-                  className="flex items-center justify-between rounded-xl px-3 py-2 transition-colors"
+                  onClick={onSelect && !item.__isOther ? () => onSelect(item.name) : undefined}
+                  className={`flex items-center justify-between rounded-xl px-3 py-2 transition-colors ${onSelect && !item.__isOther ? 'cursor-pointer hover:opacity-80' : ''}`}
                   style={{ background: 'rgba(var(--accent-rgb),0.04)' }}
                 >
                   <div className="flex items-center gap-2 flex-1 min-w-0">

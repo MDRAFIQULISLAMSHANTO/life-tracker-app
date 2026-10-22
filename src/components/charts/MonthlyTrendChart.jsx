@@ -38,7 +38,7 @@ function TrendTooltip({ active, payload, label, currency }) {
 }
 
 /** Income vs expense for the last few months, ending at the viewed month. */
-export default function MonthlyTrendChart({ data = [], currency }) {
+export default function MonthlyTrendChart({ data = [], currency, title = '6-Month Trend', subtitle = 'Income vs expense by month', onSelect }) {
   const { theme } = useTheme()
   const C = moneyColors(theme)
   const hasData = data.some((d) => d.income > 0 || d.expense > 0)
@@ -47,8 +47,8 @@ export default function MonthlyTrendChart({ data = [], currency }) {
     <div className="dashboard-glass-card">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-5 gap-2">
         <div>
-          <h3 className="text-base font-bold" style={{ color: 'var(--text-1)' }}>6-Month Trend</h3>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-2)' }}>Income vs expense by month</p>
+          <h3 className="text-base font-bold" style={{ color: 'var(--text-1)' }}>{title}</h3>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-2)' }}>{subtitle}</p>
         </div>
         <div className="flex items-center gap-4">
           {[{ color: C.income, label: 'Income' }, { color: C.expense, label: 'Expense' }].map(({ color, label }) => (
@@ -61,7 +61,7 @@ export default function MonthlyTrendChart({ data = [], currency }) {
       </div>
       {hasData ? (
         <ResponsiveContainer width="100%" height={240}>
-          <BarChart data={data} barGap={2} barCategoryGap="28%" margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+          <BarChart data={data} barGap={2} barCategoryGap="28%" margin={{ top: 6, right: 6, left: 0, bottom: 0 }} onClick={onSelect ? (st) => st?.activePayload?.[0]?.payload && onSelect(st.activePayload[0].payload) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" vertical={false} />
             <XAxis dataKey="label" tick={{ fill: 'var(--text-3)', fontSize: 11, fontWeight: 600 }} tickLine={false} axisLine={false} />
             <YAxis tick={{ fill: 'var(--text-3)', fontSize: 11 }} tickLine={false} axisLine={false} width={40} tickFormatter={shortMoney} />

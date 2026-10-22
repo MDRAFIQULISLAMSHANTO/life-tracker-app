@@ -20,13 +20,14 @@ const CustomTooltip = ({ active, payload, label, currency }) => {
   )
 }
 
-export default function BudgetBarChart({ rows = [], currency }) {
+export default function BudgetBarChart({ rows = [], currency, onSelect }) {
   const { theme } = useTheme()
   const C = budgetColors(theme)
   const data = rows
     .filter((r) => r.budget > 0 || r.spent > 0)
     .map((r) => ({
       name: r.category.length > 12 ? r.category.slice(0, 12) + '…' : r.category,
+      category: r.category,
       Budget: r.budget || 0,
       Spent: r.spent || 0,
       over: r.spent > r.budget && r.budget > 0,
@@ -45,7 +46,7 @@ export default function BudgetBarChart({ rows = [], currency }) {
       </div>
       <div className="scroll-touch overflow-x-auto">
       <ResponsiveContainer width={Math.max(data.length * 80, 300)} height={260}>
-        <BarChart data={data} barGap={4} barCategoryGap="30%" width={Math.max(data.length * 80, 300)}>
+        <BarChart data={data} barGap={4} barCategoryGap="30%" width={Math.max(data.length * 80, 300)} onClick={onSelect ? (st) => st?.activePayload?.[0]?.payload && onSelect(st.activePayload[0].payload) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" vertical={false} />
           <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-3)', fontWeight: 600 }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fontSize: 10, fill: 'var(--text-3)' }} axisLine={false} tickLine={false} width={40}

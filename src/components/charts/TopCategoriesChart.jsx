@@ -12,7 +12,7 @@ import { makeCategoryScale } from '../../lib/chartColors'
  * change against the previous month. Bar colour follows the category (same
  * scale as the donut), so a category looks the same in every chart.
  */
-export default function TopCategoriesChart({ rows = [], limit = 5 }) {
+export default function TopCategoriesChart({ rows = [], limit = 5, onSelect }) {
   const { theme } = useTheme()
   const { currency, expenseCategories, otherCategories } = useFinance()
   const scale = makeCategoryScale([...(expenseCategories || []), ...(otherCategories || [])], theme)
@@ -39,7 +39,8 @@ export default function TopCategoriesChart({ rows = [], limit = 5 }) {
             const up = delta !== null && delta > 0
             const DeltaIcon = up ? ArrowUpRight : ArrowDownRight
             return (
-              <div key={row.name}>
+              <div key={row.name} onClick={onSelect ? () => onSelect(row.name) : undefined}
+                className={onSelect ? 'cursor-pointer hover:opacity-80' : ''}>
                 <div className="flex items-center justify-between gap-3 mb-1.5">
                   <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-1)' }}>{row.name}</span>
                   <div className="flex items-center gap-2 shrink-0">

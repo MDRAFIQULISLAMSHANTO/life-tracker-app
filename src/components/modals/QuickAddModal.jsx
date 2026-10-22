@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { X, ChevronDown, TrendingUp, TrendingDown } from 'lucide-react'
+import { X, ChevronDown, TrendingUp, TrendingDown, CreditCard, Wallet } from 'lucide-react'
 import { TRANSACTION_TYPES } from '../../utils/constants'
 import { useFinance } from '../../context/FinanceContext'
 
@@ -13,7 +13,20 @@ function QuickAddModal({ isOpen, onClose }) {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [catOpen, setCatOpen] = useState(false)
 
-  const { expenseCategories, incomeCategories, addTransaction } = useFinance()
+  const [accountId, setAccountId] = useState('')
+  const [error, setError] = useState('')
+
+  const { expenseCategories, incomeCategories, addTransaction, defaultEntryDate, accounts, viewBalances } = useFinance()
+  // Start on the account used last time — most entries come from the same wallet.
+  useEffect(() => {
+    if (!isOpen) return
+    setError('')
+    let last = ''
+    try { last = localStorage.getItem('livio_quickadd_account') || '' } catch { /* private mode */ }
+    setAccountId(accounts.some((a) => a.id === last) ? last : (accounts.find((a) => a.kind !== 'credit')?.id || accounts[0]?.id || ''))
+  }, [isOpen, accounts])
+  // Open on the month being viewed, so the entry appears where you're looking.
+  useEffect(() => { if (isOpen) setDate(defaultEntryDate) }, [isOpen, defaultEntryDate])
 
   const categories = useMemo(
     () => (selectedType === TRANSACTION_TYPES.INCOME ? incomeCategories : expenseCategories),
@@ -33,10 +46,11 @@ function QuickAddModal({ isOpen, onClose }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const result = addTransaction({ type: selectedType, amount, category, description, date })
-    if (!result.ok) { console.warn(result.error); return }
+    const result = addTransaction({ type: selectedType, amount, category, description, date, accountId })
+    if (!result.ok) { setError(result.error || 'Could not add.'); return }
+    try { localStorage.setItem('livio_quickadd_account', accountId) } catch { /* private mode */ }
     setAmount(''); setCategory(''); setDescription('')
-    setDate(new Date().toISOString().slice(0, 10))
+    setDate(defaultEntryDate)
     onClose()
   }
 
@@ -123,6 +137,37 @@ function QuickAddModal({ isOpen, onClose }) {
             </div>
           </div>
 
+          {/* Account */}
+          <div>
+            <label className="block text-xs font-bold mb-1.5" style={{ color: 'var(--text-2)' }}>
+              {isIncome ? 'Received into' : 'Paid from'}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {accounts.map((a) => {
+                const active = a.id === accountId
+                const Icon = a.kind === 'credit' ? CreditCard : Wallet
+                const bal = viewBalances?.find((b) => b.id === a.id)?.balance
+                return (
+                  <button key={a.id} type="button" onClick={() => setAccountId(a.id)}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
+                    style={{
+                      background: active ? 'rgba(var(--accent-rgb),0.12)' : 'var(--input-bg)',
+                      border: `1.5px solid ${active ? 'var(--accent)' : 'var(--input-border)'}`,
+                      color: active ? 'var(--accent)' : 'var(--text-1)',
+                    }}>
+                    <Icon className="w-3.5 h-3.5" />
+                    {a.name}
+                    {bal !== undefined && (
+                      <span className="font-semibold tabular-nums" style={{ color: 'var(--text-3)' }}>
+                        {a.kind === 'credit' ? `owes ${Math.max(0, -bal).toLocaleString()}` : bal.toLocaleString()}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           {/* Date */}
           <div>
             <label className="block text-xs font-bold mb-1.5" style={{ color: 'var(--text-2)' }}>Date</label>
@@ -181,6 +226,8 @@ function QuickAddModal({ isOpen, onClose }) {
               style={{ background: 'var(--input-bg)', border: '1px solid var(--input-border)', color: 'var(--text-1)', borderRadius: '0.875rem', padding: '0.625rem 1rem', fontSize: '0.875rem', width: '100%', outline: 'none', fontFamily: 'inherit', resize: 'none' }}
             />
           </div>
+
+          {error && <p className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>{error}</p>}
 
           {/* Actions */}
           <div className="flex gap-3 pt-1 pb-safe">

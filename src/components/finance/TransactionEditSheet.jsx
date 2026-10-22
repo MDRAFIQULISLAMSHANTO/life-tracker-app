@@ -50,12 +50,23 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
       ? [...incomeCategories, ...otherCategories]
       : [...expenseCategories, ...otherCategories]
 
-  // Loan rows are rebuilt from the loan, so an edit here would be discarded.
-  const derived = !!tx.sourceLoanId
+  // Linked entries edit their source; say what an edit will touch.
+  const isLoan = !!tx.sourceLoanId
+  const isTransfer = !!tx.transferId || tx.category === 'Transfer'
+  const linkNote = isLoan
+    ? 'This entry comes from a loan — saving updates the loan itself.'
+    : isTransfer
+      ? 'One side of a transfer — amount and date change on both sides.'
+      : tx.emiId
+        ? 'On EMI — the plan follows the new amount and date.'
+        : tx.sourceEmiId
+          ? 'Posted by a card EMI plan.'
+          : ''
+  const lockCategory = isLoan || isTransfer
 
   const submit = (e) => {
     e.preventDefault()
-    const res = updateTransaction(tx.id, { amount, category, description, date, accountId })
+    const res = updateTransaction(tx.id, { amount, ...(lockCategory ? {} : { category }), description, date, accountId })
     if (!res.ok) {
       setError(res.error || 'Could not save.')
       return
@@ -75,18 +86,11 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
       onClose={onClose}
       title={tx.type === 'income' ? 'Edit income' : 'Edit expense'}
     >
-      {derived ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--text-2)' }}>
-            This entry is generated from a loan, so editing it here wouldn&apos;t stick — it gets
-            rebuilt whenever the loan changes. Edit the loan itself and this row will follow.
-          </p>
-          <Button type="button" onClick={onClose} full>
-            Got it
-          </Button>
-        </div>
-      ) : (
+      {(
         <form onSubmit={submit} className="flex flex-col gap-3.5">
+          {linkNote && (
+            <p className="text-xs rounded-xl px-3 py-2" style={{ background: 'var(--input-bg)', color: 'var(--text-2)', border: '1px solid var(--card-border)' }}>{linkNote}</p>
+          )}
           <Field label="Amount">
             <Input
               type="number"
@@ -99,7 +103,7 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
             />
           </Field>
 
-          <Field label="Category">
+          {!lockCategory && <Field label="Category">
             <Select value={category} onChange={(e) => setCategory(e.target.value)}>
               {/* The saved category may have since been removed from settings —
                   keep it selectable so editing can't silently reassign it. */}
@@ -112,7 +116,7 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
                 </option>
               ))}
             </Select>
-          </Field>
+          </Field>}
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date">

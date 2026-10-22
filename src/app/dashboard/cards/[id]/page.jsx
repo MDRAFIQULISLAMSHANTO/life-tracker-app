@@ -2,17 +2,24 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import {
-  AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, ChevronDown, CircleDollarSign,
-  Clock, CreditCard, Layers, Plus, Receipt, Settings2, Trash2, XCircle,
+  AlertTriangle, ArrowLeft, Building2, CalendarClock, Camera, CheckCircle2, ChevronDown, CircleDollarSign,
+  Clock, CreditCard, Download, FileText, Layers, Plus, Receipt, Scale, Settings2, Trash2, Upload, XCircle,
 } from 'lucide-react'
 import { useAuth } from '../../../../context/AuthContext'
 import { useFinance } from '../../../../context/FinanceContext'
 import { formatCurrency } from '../../../../utils/formatters'
 import { Badge, Button, EmptyState, Field, Input, ProgressBar, SegmentedControl, Select, Sheet } from '../../../../components/ui'
+import { EmiBreakdownChart, PayoffProjection, StatementHistoryChart } from '../../../../components/charts/CardCharts'
+import ExpenseDonutChart from '../../../../components/charts/ExpenseDonutChart'
+import { monthLabel, payoffPlan } from '../../../../lib/forecast'
+import { ledgerHref } from '../../../../lib/links'
+import TransactionEditSheet from '../../../../components/finance/TransactionEditSheet'
+import ImportSheet from '../../../../components/finance/ImportSheet'
+import CaptureSheet from '../../../../components/ai/CaptureSheet'
 import {
-  STATUS, STATUS_LABEL, buildCardLedger, daysBetween, emiProgress, emiSchedule, firstCloseOnOrAfter, todayISO,
+  STATUS, STATUS_LABEL, buildCardLedger, closeDateFor, daysBetween, dueDateFor, emiProgress, emiSchedule, firstCloseOnOrAfter, owedOn, todayISO,
 } from '../../../../lib/creditCard'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -61,9 +68,11 @@ function Tile({ label, value, hint, tone }) {
   )
 }
 
-function TxLine({ t, currency, right }) {
+function TxLine({ t, currency, right, onOpen }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-xs py-2" style={{ borderTop: '1px solid var(--card-border)' }}>
+    <div onClick={onOpen ? () => onOpen(t) : undefined}
+      className={`flex items-center justify-between gap-3 text-xs py-2 ${onOpen ? 'cursor-pointer hover:opacity-75' : ''}`}
+      style={{ borderTop: '1px solid var(--card-border)' }}>
       <div className="min-w-0">
         <p className="font-semibold truncate" style={{ color: 'var(--text-1)' }}>{t.description || t.category}</p>
         <p style={{ color: 'var(--text-3)' }}>{fmtDate(t.date)} · {t.category}{t.emiId ? ' · on EMI' : ''}</p>
@@ -332,7 +341,7 @@ function SettingsSheet({ open, onClose, card }) {
 
 // ── Sections ───────────────────────────────────────────────────────────────
 
-function StatementRow({ s, currency, defaultOpen }) {
+function StatementRow({ s, currency, defaultOpen, onOpenTx, onDeleteBank, onEditBank }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <div className="rounded-2xl" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
@@ -341,6 +350,7 @@ function StatementRow({ s, currency, defaultOpen }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-extrabold" style={{ color: 'var(--text-1)' }}>{statementLabel(s.close)}</span>
             <StatusBadge statement={s} />
+            {s.source === 'bank' && <Badge color="var(--text-2)"><Building2 className="w-3 h-3" />From bank</Badge>}
           </div>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>
             Billed {fmtDate(s.close)} · due {fmtDate(s.due)} · min {formatCurrency(s.minDue, currency)}
@@ -364,11 +374,29 @@ function StatementRow({ s, currency, defaultOpen }) {
               </p>
             </div>
           )}
+          {s.source === 'bank' && (
+            <div className="flex items-center justify-between gap-2 text-[11px] mb-2" style={{ color: 'var(--text-2)' }}>
+              <span>
+                Entered from your bank
+                {Math.abs(s.computedBalance - s.balance) >= 1 && <> · Livio&apos;s own figure was {formatCurrency(s.computedBalance, currency)}</>}
+                {s.bankOutstanding != null && <> · bank outstanding {formatCurrency(s.bankOutstanding, currency)}</>}
+              </span>
+              <span className="flex gap-3 shrink-0">
+                {onEditBank && <button type="button" onClick={() => onEditBank(s)} className="font-bold underline" style={{ color: 'var(--accent)' }}>Edit</button>}
+                {onDeleteBank && <button type="button" onClick={() => onDeleteBank(s.bankId)} className="font-bold underline" style={{ color: 'var(--danger)' }}>Remove</button>}
+              </span>
+            </div>
+          )}
+          {s.source !== 'bank' && onEditBank && (
+            <button type="button" onClick={() => onEditBank(s)} className="text-[11px] font-bold underline mb-2" style={{ color: 'var(--accent)' }}>
+              Bank&apos;s figures differ? Enter them
+            </button>
+          )}
           {s.payments.length > 0 && (
             <>
               <p className="text-[10px] font-bold uppercase tracking-widest mt-2 mb-1" style={{ color: 'var(--text-3)' }}>Payments</p>
               {s.payments.map((p) => (
-                <TxLine key={p.id} currency={currency}
+                <TxLine key={p.id} currency={currency} onOpen={onOpenTx}
                   t={{ ...p, description: `From ${p.fromName}`, category: KIND_LABEL[p.paymentKind] || 'Payment' }} />
               ))}
             </>
@@ -376,10 +404,10 @@ function StatementRow({ s, currency, defaultOpen }) {
           <p className="text-[10px] font-bold uppercase tracking-widest mt-3 mb-1" style={{ color: 'var(--text-3)' }}>
             Spent this cycle · {formatCurrency(s.spent, currency)}
           </p>
-          {s.spends.length ? s.spends.map((t) => <TxLine key={t.id} t={t} currency={currency} />)
+          {s.spends.length ? s.spends.map((t) => <TxLine key={t.id} t={t} currency={currency} onOpen={onOpenTx} />)
             : <p className="text-xs py-2" style={{ color: 'var(--text-3)' }}>Nothing spent in this cycle.</p>}
           {s.credits.length > 0 && s.credits.map((t) => (
-            <TxLine key={t.id} t={t} currency={currency} right={`−${formatCurrency(Number(t.amount), currency)}`} />
+            <TxLine key={t.id} t={t} currency={currency} onOpen={onOpenTx} right={`−${formatCurrency(Number(t.amount), currency)}`} />
           ))}
         </div>
       )}
@@ -387,7 +415,44 @@ function StatementRow({ s, currency, defaultOpen }) {
   )
 }
 
+function EmiEditSheet({ open, onClose, emi, currency }) {
+  const { updateCardEmi } = useFinance()
+  const [v, setV] = useState({
+    description: emi.description, principal: String(emi.principal), months: String(emi.months),
+    ratePct: String(emi.ratePct || 0), fee: String(emi.fee || ''), purchaseDate: emi.purchaseDate,
+  })
+  const [error, setError] = useState('')
+  const set = (k) => (e) => setV((p) => ({ ...p, [k]: e.target.value }))
+  const rows = Number(v.principal) > 0 && Number(v.months) >= 1 ? emiSchedule({ principal: Number(v.principal), months: Math.floor(Number(v.months)), ratePct: v.ratePct }) : []
+  const submit = (e) => {
+    e.preventDefault()
+    const r = updateCardEmi(emi.id, { ...v, fee: v.fee || 0 })
+    if (!r.ok) { setError(r.error); return }
+    onClose()
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title="Edit EMI plan">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field label="Description"><Input value={v.description} onChange={set('description')} required /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="EMI amount"><Input type="number" inputMode="decimal" min="0" step="0.01" value={v.principal} onChange={set('principal')} required /></Field>
+          <Field label="Months"><Input type="number" min="1" max="120" value={v.months} onChange={set('months')} required /></Field>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Interest % / yr"><Input type="number" inputMode="decimal" min="0" step="0.01" value={v.ratePct} onChange={set('ratePct')} /></Field>
+          <Field label="Fee"><Input type="number" inputMode="decimal" min="0" step="0.01" value={v.fee} onChange={set('fee')} /></Field>
+          <Field label="Purchase date"><Input type="date" value={v.purchaseDate} onChange={set('purchaseDate')} /></Field>
+        </div>
+        {rows.length > 0 && <p className="text-xs" style={{ color: 'var(--text-2)' }}>New installment {formatCurrency(rows[0].total, currency)}/month. Interest already posted is recalculated.</p>}
+        {error && <p className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>{error}</p>}
+        <Button type="submit" full>Save plan</Button>
+      </form>
+    </Sheet>
+  )
+}
+
 function EmiCard({ card, emi, currency }) {
+  const [editing, setEditing] = useState(false)
   const { closeCardEmi, deleteCardEmi } = useFinance()
   const pr = emiProgress(card, emi)
   return (
@@ -413,7 +478,9 @@ function EmiCard({ card, emi, currency }) {
       {pr.totalInterest > 0 && (
         <p className="mt-2 text-[11px]" style={{ color: 'var(--text-3)' }}>Interest over the plan: {formatCurrency(pr.totalInterest, currency)} · total cost {formatCurrency(pr.totalCost, currency)}</p>
       )}
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
+        {editing && <EmiEditSheet open onClose={() => setEditing(false)} emi={emi} currency={currency} />}
         {!pr.done && (
           <Button size="sm" variant="secondary" onClick={() => {
             if (window.confirm(`Close "${emi.description}" early? The remaining ${formatCurrency(pr.unbilledPrincipal, currency)} is billed on the next statement.`)) closeCardEmi(emi.id)
@@ -427,13 +494,211 @@ function EmiCard({ card, emi, currency }) {
   )
 }
 
+function PayoffCard({ card, ledger, currency }) {
+  const { setCardPayoffTarget } = useFinance()
+  const target = card.payoffTarget
+  const thisMonth = todayISO().slice(0, 7)
+  const [month, setMonth] = useState(target?.month || '')
+  const [error, setError] = useState('')
+  const plan = target && ledger.owed > 0 ? payoffPlan(ledger.owed, target.month) : null
+  const startOwed = target?.owedAtSet || 0
+  const progress = startOwed > 0 ? Math.max(0, Math.min(100, ((startOwed - ledger.owed) / startOwed) * 100)) : 0
+  // Behind plan if the balance is above where an even pace from the start would have it now.
+  let behind = false
+  if (target && startOwed > 0) {
+    const total = Math.max(1, (Number(target.month.slice(0, 4)) - Number(target.setOn.slice(0, 4))) * 12 + Number(target.month.slice(5, 7)) - Number(target.setOn.slice(5, 7)) + 1)
+    const elapsed = Math.max(0, (Number(thisMonth.slice(0, 4)) - Number(target.setOn.slice(0, 4))) * 12 + Number(thisMonth.slice(5, 7)) - Number(target.setOn.slice(5, 7)))
+    behind = ledger.owed > startOwed * (1 - elapsed / total) + 0.5
+  }
+  const save = (m) => {
+    const r = setCardPayoffTarget(card.id, m)
+    if (!r.ok) { setError(r.error); return }
+    setError('')
+  }
+  return (
+    <div className="glass-card">
+      <div className="flex items-center gap-2 mb-1">
+        <CalendarClock className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+        <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>Payoff target</h2>
+      </div>
+      <p className="text-xs mb-4" style={{ color: 'var(--text-3)' }}>Pick the month you want this card at zero — Livio works out the monthly payment and adds it to your forecast.</p>
+      <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+        <div className="flex-1">
+          <Field label="Clear by">
+            <Input type="month" min={thisMonth} value={month} onChange={(e) => setMonth(e.target.value)} />
+          </Field>
+        </div>
+        <div className="flex gap-2">
+          {[3, 6, 12].map((n) => {
+            const [y, m] = thisMonth.split('-').map(Number)
+            const d = new Date(y, m - 1 + n - 1, 1)
+            const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+            return <Button key={n} size="sm" variant="secondary" onClick={() => { setMonth(k); save(k) }}>{n} mo</Button>
+          })}
+          <Button size="sm" onClick={() => save(month)} disabled={!month}>Set</Button>
+          {target && <Button size="sm" variant="ghost" onClick={() => { setMonth(''); save(null) }}>Clear</Button>}
+        </div>
+      </div>
+      {error && <p className="mt-2 text-xs font-semibold" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {target && (
+        ledger.owed <= 0 ? (
+          <p className="mt-4 text-sm font-bold flex items-center gap-2" style={{ color: 'var(--success)' }}>
+            <CheckCircle2 className="w-4 h-4" /> Cleared — target met.
+          </p>
+        ) : (
+          <div className="mt-4">
+            <div className="grid grid-cols-3 gap-3 text-xs mb-3">
+              <div><p style={{ color: 'var(--text-3)' }}>Pay each month</p><p className="text-base font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{formatCurrency(plan.monthly, currency)}</p></div>
+              <div><p style={{ color: 'var(--text-3)' }}>Months left</p><p className="text-base font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{plan.months}</p></div>
+              <div><p style={{ color: 'var(--text-3)' }}>Target</p><p className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>{monthLabel(target.month)}</p></div>
+            </div>
+            {startOwed > 0 && (
+              <>
+                <ProgressBar value={progress} color={behind ? 'var(--warning)' : 'var(--success)'} height={6} />
+                <p className="mt-1.5 text-[11px]" style={{ color: 'var(--text-2)' }}>
+                  {Math.round(progress)}% paid down since {fmtDate(target.setOn, true)} ({formatCurrency(startOwed, currency)} → {formatCurrency(ledger.owed, currency)})
+                  {behind ? ' · behind pace' : ' · on track'}
+                </p>
+              </>
+            )}
+            <div className="mt-3"><PayoffProjection rows={plan.rows} owedNow={ledger.owed} currency={currency} /></div>
+            {ledger.current?.minDue > plan.monthly && (
+              <p className="mt-2 text-[11px]" style={{ color: 'var(--warning)' }}>
+                This month&apos;s minimum due ({formatCurrency(ledger.current.minDue, currency)}) is higher than the plan — pay at least the minimum.
+              </p>
+            )}
+          </div>
+        )
+      )}
+    </div>
+  )
+}
+
 // ── Page ───────────────────────────────────────────────────────────────────
+
+function StatementSheet({ open, onClose, card, ledger, currency, onScan, initial }) {
+  const { recordCardStatement, transactions } = useFinance()
+  const today = todayISO()
+  // Default to the most recent statement date that has passed.
+  const thisClose = closeDateFor(card, today.slice(0, 7))
+  const defaultClose = initial?.close || (thisClose <= today ? thisClose : (ledger.current?.close || thisClose))
+  const [close, setClose] = useState(defaultClose)
+  const [balance, setBalance] = useState(initial ? String(initial.balance ?? '') : '')
+  const [minDue, setMinDue] = useState(initial?.minDue != null ? String(initial.minDue) : '')
+  const [due, setDue] = useState(() => initial?.due || dueDateFor(card, defaultClose))
+  const [outstanding, setOutstanding] = useState(initial?.bankOutstanding != null ? String(initial.bankOutstanding) : '')
+  const [adjust, setAdjust] = useState(true)
+  const [error, setError] = useState('')
+  const appOwed = owedOn(card, transactions, close || today)
+  const diff = outstanding !== '' ? Number(outstanding) - appOwed : 0
+
+  const submit = (e) => {
+    e.preventDefault()
+    const r = recordCardStatement(card.id, {
+      statementDate: close, balance, minDue: minDue === '' ? null : Number(minDue), dueDate: due,
+      outstanding: outstanding === '' ? null : Number(outstanding), adjust,
+    })
+    if (!r.ok) { setError(r.error); return }
+    onClose()
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title={`Enter ${card.name} statement`}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3 rounded-xl p-3" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+          <p className="text-xs" style={{ color: 'var(--text-2)' }}>Type the figures from your bank&apos;s statement or SMS — or photograph it.</p>
+          <Button size="sm" variant="secondary" onClick={onScan}><Camera className="w-3.5 h-3.5" /> Scan</Button>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Statement date"><Input type="date" max={today} value={close} onChange={(e) => { setClose(e.target.value); setDue(dueDateFor(card, e.target.value)) }} required /></Field>
+          <Field label="Payment due date"><Input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Statement balance" hint="Total amount due on the bill"><Input type="number" inputMode="decimal" min="0" step="0.01" required value={balance} onChange={(e) => setBalance(e.target.value)} /></Field>
+          <Field label="Minimum due"><Input type="number" inputMode="decimal" min="0" step="0.01" value={minDue} onChange={(e) => setMinDue(e.target.value)} placeholder="Optional" /></Field>
+        </div>
+        <Field label="Total outstanding" hint={`Incl. EMI not yet billed. Livio shows ${formatCurrency(appOwed, currency)} on that date.`}>
+          <Input type="number" inputMode="decimal" min="0" step="0.01" value={outstanding} onChange={(e) => setOutstanding(e.target.value)} placeholder="Optional" />
+        </Field>
+        {outstanding !== '' && Math.abs(diff) >= 0.01 && (
+          <label className="flex items-start gap-2 text-xs" style={{ color: 'var(--text-1)' }}>
+            <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} className="mt-0.5" />
+            <span>Correct Livio by {formatCurrency(Math.abs(diff), currency)} to match the bank
+              <span className="block" style={{ color: 'var(--text-3)' }}>{diff > 0 ? 'Adds a “Card adjustment” expense — usually spending or fees not yet recorded.' : 'Adds a correction (not counted as income).'}</span>
+            </span>
+          </label>
+        )}
+        {error && <p className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>{error}</p>}
+        <Button type="submit" full>Save statement</Button>
+      </form>
+    </Sheet>
+  )
+}
+
+function MatchSheet({ open, onClose, card, ledger, currency }) {
+  const { matchCardOutstanding } = useFinance()
+  const [amount, setAmount] = useState('')
+  const [error, setError] = useState('')
+  const diff = amount === '' ? 0 : Number(amount) - ledger.owed
+  const submit = (e) => {
+    e.preventDefault()
+    const r = matchCardOutstanding(card.id, amount)
+    if (!r.ok) { setError(r.error); return }
+    onClose()
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title="Match bank outstanding">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-sm" style={{ color: 'var(--text-2)' }}>
+          Livio shows <strong style={{ color: 'var(--text-1)' }}>{formatCurrency(ledger.owed, currency)}</strong> outstanding. Enter what your bank app shows right now.
+        </p>
+        <Field label="Bank’s current outstanding"><Input type="number" inputMode="decimal" min="0" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        {amount !== '' && (
+          <p className="text-xs" style={{ color: 'var(--text-2)' }}>
+            {Math.abs(diff) < 0.01 ? 'Already matches.' : `Adds a ${formatCurrency(Math.abs(diff), currency)} ${diff > 0 ? 'card adjustment expense' : 'correction'} dated today.`}
+          </p>
+        )}
+        {error && <p className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>{error}</p>}
+        <Button type="submit" full disabled={amount === '' || Math.abs(diff) < 0.01}>Match</Button>
+      </form>
+    </Sheet>
+  )
+}
+
+function downloadStatementReport(card, ledger) {
+  const rows = [
+    ['Statement', 'Period from', 'Statement date', 'Due date', 'Source', 'Statement balance', 'Minimum due', 'Paid', 'Remaining', 'Status'],
+    ...ledger.statements.map((s) => [statementLabel(s.close), s.periodStart, s.close, s.due, s.source, s.balance, s.minDue, s.paid, s.remaining, STATUS_LABEL[s.status]]),
+    [],
+    ['Total outstanding now', ledger.owed],
+    ['Credit limit', ledger.limit],
+    ['Available', ledger.available ?? ''],
+  ]
+  const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+  const url = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: `${card.name.replace(/\W+/g, '-')}-statements.csv` })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// ── Page ───────────────────────────────────────────────────────────────────
+
+const TABS = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'statements', label: 'Statements' },
+  { value: 'emi', label: 'EMI' },
+  { value: 'activity', label: 'Activity' },
+]
 
 export default function CardPage() {
   const { id } = useParams()
+  const router = useRouter()
   const { user, loading } = useAuth()
-  const { currency, accounts, transactions, cardEmis } = useFinance()
+  const { currency, accounts, transactions, cardEmis, deleteCardStatement } = useFinance()
   const [sheet, setSheet] = useState(null)
+  const [tab, setTab] = useState('overview')
+  const [editTx, setEditTx] = useState(null)
+  const [openClose, setOpenClose] = useState(null)
+  const [stmtInitial, setStmtInitial] = useState(null)
 
   const card = accounts.find((a) => a.id === id && a.kind === 'credit')
   const emis = useMemo(() => cardEmis.filter((e) => e.cardId === id), [cardEmis, id])
@@ -459,6 +724,23 @@ export default function CardPage() {
   const nextEmiTotal = activeEmis.reduce((s, e) => s + (emiProgress(card, e).next?.total || 0), 0)
   const util = ledger.utilization
 
+  const recentSpends = [...ledger.cycle.spends, ...ledger.statements.slice(0, 3).flatMap((s) => s.spends)]
+  const catMap = new Map()
+  recentSpends.forEach((t) => catMap.set(t.category || 'Other', (catMap.get(t.category || 'Other') || 0) + Number(t.amount || 0)))
+  const cardCategories = [...catMap.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+
+  const emiRows = emis.map((e) => {
+    const pr = emiProgress(card, e)
+    const billedPrincipal = Math.max(0, Number(e.principal) - pr.unbilledPrincipal)
+    return { name: e.description, billed: Math.round(billedPrincipal), left: Math.round(pr.unbilledPrincipal), interest: Math.round(pr.totalInterest) }
+  })
+
+  const openStatement = (close) => { setOpenClose(close); setTab('statements') }
+  const removeBank = (bankId) => {
+    if (bankId && window.confirm('Remove the bank figures for this statement? Livio goes back to its own calculation.')) deleteCardStatement(card.id, bankId)
+  }
+  const heroBtn = 'flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold'
+
   return (
     <div className="space-y-5 pb-24">
       <Link href="/dashboard/accounts" className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: 'var(--text-2)' }}>
@@ -468,7 +750,7 @@ export default function CardPage() {
       {/* Hero */}
       <div className="rounded-3xl p-5 sm:p-6 text-white relative overflow-hidden"
         style={{ background: 'linear-gradient(135deg, #1f2937 0%, #374151 55%, #4b5563 100%)', boxShadow: '0 18px 48px rgba(0,0,0,0.25)' }}>
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-white/80" />
             <span className="text-sm font-bold">{card.name}</span>
@@ -477,8 +759,19 @@ export default function CardPage() {
             <Settings2 className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Total outstanding</p>
-        <p className="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight">{formatCurrency(ledger.owed, currency)}</p>
+        <div className="grid grid-cols-2 gap-4">
+          <button type="button" onClick={() => setTab('activity')} className="text-left min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Total outstanding</p>
+            <p className="text-2xl sm:text-4xl font-extrabold tabular-nums tracking-tight truncate">{formatCurrency(ledger.owed, currency)}</p>
+          </button>
+          <button type="button" onClick={() => st && openStatement(st.close)} className="text-left min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Bill to pay</p>
+            <p className="text-2xl sm:text-4xl font-extrabold tabular-nums tracking-tight truncate">{formatCurrency(st?.remaining || 0, currency)}</p>
+            {st && st.remaining > 0 && (
+              <p className="text-[11px] text-white/75">min {formatCurrency(st.minRemaining, currency)} · due {fmtDate(st.due)}{dueIn !== null && dueIn < 0 ? ' · overdue' : ''}</p>
+            )}
+          </button>
+        </div>
         {ledger.limit > 0 && (
           <div className="mt-4 max-w-md">
             <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.2)' }}>
@@ -489,47 +782,47 @@ export default function CardPage() {
             </p>
           </div>
         )}
-        <p className="mt-3 text-xs text-white/70">
-          Statement on day {card.statementDay} · due {card.dueDay ? `on day ${card.dueDay}` : '20 days after'} · min due {card.minDuePct}%{card.minDueFloor ? ` (at least ${formatCurrency(card.minDueFloor, currency)})` : ''}
-        </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <button type="button" onClick={() => setSheet('pay')} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold" style={{ background: '#fff', color: '#111827' }}>
+        <div className="mt-5 grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+          <button type="button" onClick={() => setSheet('pay')} className={heroBtn} style={{ background: '#fff', color: '#111827' }}>
             <Receipt className="w-4 h-4" /> Pay bill
           </button>
-          <button type="button" onClick={() => setSheet('emi')} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.14)' }}>
-            <Layers className="w-4 h-4" /> EMI
+          <button type="button" onClick={() => setSheet('statement')} className={heroBtn} style={{ background: 'rgba(255,255,255,0.14)' }}>
+            <FileText className="w-4 h-4" /> Enter bank bill
           </button>
-          <button type="button" onClick={() => setSheet('charge')} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.14)' }}>
-            <Plus className="w-4 h-4" /> Fee / interest
+          <button type="button" onClick={() => setSheet('match')} className={heroBtn} style={{ background: 'rgba(255,255,255,0.14)' }}>
+            <Scale className="w-4 h-4" /> Match outstanding
+          </button>
+          <button type="button" onClick={() => setSheet('capture')} className={heroBtn} style={{ background: 'rgba(255,255,255,0.14)' }}>
+            <Camera className="w-4 h-4" /> Add spend (AI)
           </button>
         </div>
       </div>
 
-      {/* Due tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="Statement balance" value={formatCurrency(st?.balance || 0, currency)} hint={st ? `${statementLabel(st.close)} bill` : 'No statement yet'} />
-        <Tile label="Minimum due" value={formatCurrency(st?.minRemaining || 0, currency)}
-          hint={st ? (st.minRemaining > 0 ? `of ${formatCurrency(st.minDue, currency)}` : 'Covered') : '—'}
-          tone={st?.minRemaining > 0 && today > st.due ? 'var(--danger)' : undefined} />
-        <Tile label="Due date" value={st ? fmtDate(st.due) : '—'}
-          hint={dueIn === null ? (st ? STATUS_LABEL[st.status] : '') : dueIn >= 0 ? `in ${dueIn} day${dueIn === 1 ? '' : 's'}` : `${-dueIn} days overdue`}
-          tone={dueIn !== null && dueIn < 0 ? 'var(--danger)' : dueIn !== null && dueIn <= 5 ? 'var(--warning)' : undefined} />
-        <Tile label="Next statement" value={formatCurrency(ledger.cycle.spent + nextEmiTotal, currency)}
-          hint={`so far · closes ${fmtDate(ledger.cycle.closesOn)}`} />
-      </div>
+      <div className="overflow-x-auto -mx-1 px-1"><SegmentedControl value={tab} onChange={setTab} options={TABS} /></div>
 
-      {/* Current statement */}
-      {st && (
-        <div className="glass-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <CalendarClock className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-              <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>Latest bill — {statementLabel(st.close)}</h2>
-            </div>
-            <StatusBadge statement={st} />
+      {tab === 'overview' && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <button type="button" onClick={() => st && openStatement(st.close)} className="text-left">
+              <Tile label="Statement balance" value={formatCurrency(st?.balance || 0, currency)} hint={st ? `${statementLabel(st.close)} bill${st.source === 'bank' ? ' · bank' : ''}` : 'No statement yet'} />
+            </button>
+            <Tile label="Minimum due" value={formatCurrency(st?.minRemaining || 0, currency)}
+              hint={st ? (st.minRemaining > 0 ? `of ${formatCurrency(st.minDue, currency)}` : 'Covered') : '—'}
+              tone={st?.minRemaining > 0 && today > st.due ? 'var(--danger)' : undefined} />
+            <Tile label="Due date" value={st ? fmtDate(st.due) : '—'}
+              hint={dueIn === null ? (st ? STATUS_LABEL[st.status] : '') : dueIn >= 0 ? `in ${dueIn} day${dueIn === 1 ? '' : 's'}` : `${-dueIn} days overdue`}
+              tone={dueIn !== null && dueIn < 0 ? 'var(--danger)' : dueIn !== null && dueIn <= 5 ? 'var(--warning)' : undefined} />
+            <button type="button" onClick={() => setTab('activity')} className="text-left">
+              <Tile label="Next statement" value={formatCurrency(ledger.cycle.billable + nextEmiTotal, currency)} hint={`so far · closes ${fmtDate(ledger.cycle.closesOn)}`} />
+            </button>
           </div>
-          {st.balance > 0 ? (
-            <>
+
+          {st && st.balance > 0 && (
+            <div className="glass-card">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>Latest bill — {statementLabel(st.close)}</h2>
+                <StatusBadge statement={st} />
+              </div>
               <ProgressBar value={(st.paid / st.balance) * 100} color={STATUS_STYLE[st.status].color} />
               <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
                 <div><p style={{ color: 'var(--text-3)' }}>Billed</p><p className="font-extrabold tabular-nums text-sm" style={{ color: 'var(--text-1)' }}>{formatCurrency(st.balance, currency)}</p></div>
@@ -542,68 +835,103 @@ export default function CardPage() {
                   {st.minRemaining > 0 ? <>, or at least {formatCurrency(st.minRemaining, currency)} to avoid a late fee.</> : '.'}
                 </p>
               )}
-            </>
-          ) : <p className="text-sm" style={{ color: 'var(--text-2)' }}>Nothing billed on this statement.</p>}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <StatementHistoryChart statements={ledger.statements} currency={currency} onSelect={openStatement} />
+            <ExpenseDonutChart data={cardCategories} title="Card spending" subtitle="Last 3 statements + this cycle · tap a category"
+              onSelect={(name) => router.push(ledgerHref({ account: card.id, category: name, all: true }))} />
+          </div>
+
+          <PayoffCard card={card} ledger={ledger} currency={currency} />
+        </>
+      )}
+
+      {tab === 'statements' && (
+        <div className="glass-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>Statements</h2>
+            <div className="flex gap-2">
+              <Button size="sm" variant="secondary" onClick={() => setSheet('statement')}><Plus className="w-3.5 h-3.5" /> Bank bill</Button>
+              <Button size="sm" variant="secondary" onClick={() => downloadStatementReport(card, ledger)} disabled={!ledger.statements.length}><Download className="w-3.5 h-3.5" /> Report</Button>
+            </div>
+          </div>
+          {ledger.statements.length ? (
+            <div className="space-y-2">
+              {ledger.statements.map((s, i) => (
+                <StatementRow key={`${s.close}-${openClose === s.close}`} s={s} currency={currency}
+                  defaultOpen={openClose ? openClose === s.close : i === 0} onOpenTx={setEditTx} onDeleteBank={removeBank}
+                  onEditBank={(x) => { setStmtInitial(x); setSheet('statement') }} />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm" style={{ color: 'var(--text-3)' }}>First statement on {fmtDate(ledger.cycle.closesOn, true)}. Got one from the bank already? Tap “Bank bill”.</p>
+          )}
         </div>
       )}
 
-      {/* EMIs */}
-      <div className="glass-card">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>EMI plans</h2>
+      {tab === 'emi' && (
+        <div className="glass-card">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+              <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>EMI plans</h2>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => setSheet('emi')}><Plus className="w-3.5 h-3.5" /> Add</Button>
           </div>
-          <Button size="sm" variant="secondary" onClick={() => setSheet('emi')}><Plus className="w-3.5 h-3.5" /> Add</Button>
+          {emis.length ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {emis.map((e) => <EmiCard key={e.id} card={card} emi={e} currency={currency} />)}
+            </div>
+          ) : (
+            <p className="text-sm" style={{ color: 'var(--text-3)' }}>No EMIs. Convert a big purchase to pay it off over months.</p>
+          )}
+          {emiRows.length > 0 && <div className="mt-4"><EmiBreakdownChart rows={emiRows} currency={currency} /></div>}
+          {ledger.emiUnbilled > 0 && (
+            <p className="mt-3 text-xs" style={{ color: 'var(--text-2)' }}>
+              {formatCurrency(ledger.emiUnbilled, currency)} of EMI principal is still to be billed — it counts against your limit but isn&apos;t due yet.
+            </p>
+          )}
         </div>
-        {emis.length ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {emis.map((e) => <EmiCard key={e.id} card={card} emi={e} currency={currency} />)}
+      )}
+
+      {tab === 'activity' && (
+        <>
+          <div className="glass-card">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>This cycle</h2>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setSheet('import')}><Upload className="w-3.5 h-3.5" /> Import month</Button>
+                <Button size="sm" variant="secondary" onClick={() => setSheet('charge')}><Plus className="w-3.5 h-3.5" /> Fee / interest</Button>
+              </div>
+            </div>
+            <p className="text-xs mb-2" style={{ color: 'var(--text-3)' }}>
+              {fmtDate(ledger.cycle.start)} – {fmtDate(ledger.cycle.closesOn)} · billed {fmtDate(ledger.cycle.closesOn)}, due {fmtDate(ledger.cycle.dueOn)}
+            </p>
+            {ledger.cycle.spends.length ? ledger.cycle.spends.map((t) => <TxLine key={t.id} t={t} currency={currency} onOpen={setEditTx} />)
+              : <p className="text-sm" style={{ color: 'var(--text-3)' }}>No spending since the last statement.</p>}
+            <Link href={ledgerHref({ account: card.id, all: true })} className="mt-3 inline-block text-xs font-bold underline" style={{ color: 'var(--accent)' }}>All {card.name} transactions →</Link>
           </div>
-        ) : (
-          <p className="text-sm" style={{ color: 'var(--text-3)' }}>No EMIs. Convert a big purchase to pay it off over months.</p>
-        )}
-        {ledger.emiUnbilled > 0 && (
-          <p className="mt-3 text-xs" style={{ color: 'var(--text-2)' }}>
-            {formatCurrency(ledger.emiUnbilled, currency)} of EMI principal is still to be billed — it counts against your limit but isn&apos;t due yet.
-          </p>
-        )}
-      </div>
-
-      {/* This cycle */}
-      <div className="glass-card">
-        <h2 className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>This cycle</h2>
-        <p className="text-xs mb-2" style={{ color: 'var(--text-3)' }}>
-          {fmtDate(ledger.cycle.start)} – {fmtDate(ledger.cycle.closesOn)} · billed {fmtDate(ledger.cycle.closesOn)}, due {fmtDate(ledger.cycle.dueOn)}
-        </p>
-        {ledger.cycle.spends.length ? ledger.cycle.spends.map((t) => <TxLine key={t.id} t={t} currency={currency} />)
-          : <p className="text-sm" style={{ color: 'var(--text-3)' }}>No spending since the last statement.</p>}
-      </div>
-
-      {/* Statements */}
-      <div className="glass-card">
-        <h2 className="text-base font-extrabold mb-3" style={{ color: 'var(--text-1)' }}>Statements</h2>
-        {ledger.statements.length ? (
-          <div className="space-y-2">
-            {ledger.statements.map((s, i) => <StatementRow key={s.close} s={s} currency={currency} defaultOpen={i === 0} />)}
+          <div className="glass-card">
+            <h2 className="text-base font-extrabold mb-1" style={{ color: 'var(--text-1)' }}>Payments</h2>
+            {ledger.payments.length ? ledger.payments.map((p) => (
+              <TxLine key={p.id} currency={currency} onOpen={setEditTx} t={{ ...p, description: `From ${p.fromName}`, category: KIND_LABEL[p.paymentKind] || 'Payment' }} />
+            )) : <p className="text-sm" style={{ color: 'var(--text-3)' }}>No payments yet.</p>}
           </div>
-        ) : (
-          <p className="text-sm" style={{ color: 'var(--text-3)' }}>First statement on {fmtDate(ledger.cycle.closesOn, true)}.</p>
-        )}
-      </div>
-
-      {/* Payments */}
-      <div className="glass-card">
-        <h2 className="text-base font-extrabold mb-1" style={{ color: 'var(--text-1)' }}>Payments</h2>
-        {ledger.payments.length ? ledger.payments.map((p) => (
-          <TxLine key={p.id} currency={currency} t={{ ...p, description: `From ${p.fromName}`, category: KIND_LABEL[p.paymentKind] || 'Payment' }} />
-        )) : <p className="text-sm" style={{ color: 'var(--text-3)' }}>No payments yet.</p>}
-      </div>
+        </>
+      )}
 
       {sheet === 'pay' && <PaySheet open onClose={() => setSheet(null)} card={card} ledger={ledger} currency={currency} />}
       {sheet === 'emi' && <EmiSheet open onClose={() => setSheet(null)} card={card} currency={currency} />}
       {sheet === 'charge' && <ChargeSheet open onClose={() => setSheet(null)} card={card} />}
       {sheet === 'settings' && <SettingsSheet open onClose={() => setSheet(null)} card={card} />}
+      {sheet === 'statement' && <StatementSheet open onClose={() => { setSheet(null); setStmtInitial(null) }} card={card} ledger={ledger} currency={currency} onScan={() => setSheet('scan')} initial={stmtInitial} />}
+      {sheet === 'match' && <MatchSheet open onClose={() => setSheet(null)} card={card} ledger={ledger} currency={currency} />}
+      {sheet === 'scan' && <CaptureSheet open onClose={() => setSheet(null)} hint="card_statement" title="Scan card statement" />}
+      {sheet === 'capture' && <CaptureSheet open onClose={() => setSheet(null)} title={`Add to ${card.name}`} />}
+      {sheet === 'import' && <ImportSheet open onClose={() => setSheet(null)} defaultAccountId={card.id} />}
+      <TransactionEditSheet open={!!editTx} tx={editTx ? transactions.find((t) => t.id === editTx.id) || null : null} onClose={() => setEditTx(null)} />
     </div>
   )
 }

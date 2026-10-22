@@ -2,10 +2,12 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { Sparkles, X, Send, AlertCircle, Loader2, ChevronDown } from 'lucide-react'
+import { Sparkles, X, Send, AlertCircle, Loader2, ChevronDown, Mic, MicOff, Camera } from 'lucide-react'
 import { useFinance } from '../../context/FinanceContext'
 import { formatCurrency } from '../../utils/formatters'
-import { auth } from '../../lib/firebase'
+import { captureContext, photoToPayload, postAI, resolveAction } from '../../lib/aiClient'
+import useSpeech from '../../hooks/useSpeech'
+import ActionCard from '../ai/ActionCard'
 
 function buildFinanceContext(state) {
   const { currency, ledgerMonthKey, monthIncome, monthExpense, monthNet, accounts, loans, expenseByCategory, transactions } = state
@@ -56,15 +58,17 @@ function buildFinanceContext(state) {
 }
 
 const QUICK_PROMPTS = [
+  'Lunch 350 cash',
   'Summarize my finances this month',
   'Where am I overspending?',
   'How should I manage my loans?',
   'Give me savings tips based on my spending',
 ]
 
-function Message({ msg, currency }) {
+function Message({ msg, onDiscard }) {
   const isUser = msg.role === 'user'
   return (
+    <>
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-3`}>
       {!isUser && (
         <div className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mr-2 mt-0.5"
@@ -79,9 +83,19 @@ function Message({ msg, currency }) {
           : { background: 'var(--input-bg)', color: 'var(--text-1)', border: '1px solid var(--card-border)' }
         }
       >
+        {msg.image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={msg.image} alt="Sent" className="mb-1.5 rounded-lg max-h-40 object-cover" />
+        )}
         {msg.content}
       </div>
     </div>
+    {msg.actions?.length > 0 && (
+      <div className="ml-9 mb-3 space-y-2">
+        {msg.actions.map((a) => <ActionCard key={a._id} action={a} onDiscard={() => onDiscard(a._id)} />)}
+      </div>
+    )}
+    </>
   )
 }
 
@@ -153,6 +167,11 @@ export default function AiAdvisor() {
   const inputRef = useRef(null)
 
   const finCtx = buildFinanceContext({ currency, ledgerMonthKey, monthIncome, monthExpense, monthNet, accounts, loans, expenseByCategory, transactions })
+  const camRef = useRef(null)
+  const [lang] = useState(() => { try { return localStorage.getItem('livio_voice_lang') || 'en-US' } catch { return 'en-US' } })
+  const speech = useSpeech((t) => setInput((prev) => (prev ? `${prev} ${t}` : t)))
+  const withIds = (list) => (list || []).map((a) => ({ ...resolveAction(a, finance), _id: Math.random().toString(36).slice(2) }))
+  const discard = (msgIdx) => (id) => setMessages((prev) => prev.map((m, i) => (i === msgIdx ? { ...m, actions: m.actions.filter((a) => a._id !== id) } : m)))
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -186,28 +205,46 @@ export default function AiAdvisor() {
     setLoading(true)
 
     try {
-      const idToken = await auth?.currentUser?.getIdToken?.()
-      if (!idToken) throw new Error('Sign in to use the AI advisor.')
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({
-          messages: newMessages,
-          financeContext: finCtx,
-        }),
+      const data = await postAI('/api/chat', {
+        messages: newMessages.map(({ role, content: c }) => ({ role, content: c })),
+        financeContext: finCtx,
+        captureContext: captureContext(finance),
       })
-      const data = await res.json()
-      if (!res.ok || data.error) throw new Error(data.error || 'Request failed')
-      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }])
+      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply, actions: withIds(data.actions) }])
     } catch (e) {
       setError(e.message || 'Something went wrong. Check your API key.')
     } finally {
       setLoading(false)
     }
-  }, [messages, input, loading, finCtx])
+  }, [messages, input, loading, finCtx]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** A photo goes to the capture endpoint: one call, read into records to confirm. */
+  const sendPhoto = async (e) => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f || loading) return
+    setError('')
+    setLoading(true)
+    try {
+      const photo = await photoToPayload(f)
+      const caption = input.trim()
+      setInput('')
+      setMessages((prev) => [...prev, { role: 'user', content: caption || 'Read this', image: photo.preview }])
+      const out = await postAI('/api/ai/capture', {
+        text: caption, context: captureContext(finance), image: { mimeType: photo.mimeType, data: photo.data },
+      })
+      const actions = withIds(out.actions)
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        content: actions.length ? (out.note || 'Here’s what I read — check and add.') : (out.note || 'I couldn’t find anything to record in that photo.'),
+        actions,
+      }])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleKey = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -251,8 +288,8 @@ export default function AiAdvisor() {
           style={{
             bottom: 'calc(env(safe-area-inset-bottom) + 4.75rem + 52px)',
             width: 'auto',
-            maxWidth: 380,
-            height: 'min(460px, calc(100vh - 12rem))',
+            maxWidth: 420,
+            height: 'min(560px, calc(100vh - 12rem))',
             borderRadius: 20,
             background: 'var(--surface)',
             border: '1px solid var(--card-border)',
@@ -285,7 +322,7 @@ export default function AiAdvisor() {
 
             <div className="px-3">
               {messages.map((msg, i) => (
-                <Message key={i} msg={msg} currency={currency} />
+                <Message key={i} msg={msg} onDiscard={discard(i)} />
               ))}
 
               {loading && (
@@ -301,10 +338,10 @@ export default function AiAdvisor() {
                 </div>
               )}
 
-              {error && (
+              {(error || speech.error) && (
                 <div className="flex items-start gap-2 mb-3 px-1">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: '#ef4444' }} />
-                  <p className="text-xs" style={{ color: '#ef4444' }}>{error}</p>
+                  <p className="text-xs" style={{ color: '#ef4444' }}>{error || speech.error}</p>
                 </div>
               )}
 
@@ -333,12 +370,27 @@ export default function AiAdvisor() {
             className="flex items-end gap-2 px-3 py-3 shrink-0"
             style={{ borderTop: '1px solid var(--card-border)' }}
           >
+            <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={sendPhoto} />
+            <button type="button" onClick={() => camRef.current?.click()} disabled={loading}
+              className="flex items-center justify-center shrink-0 rounded-xl disabled:opacity-40"
+              style={{ width: 42, height: 42, background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-2)' }}
+              aria-label="Photo of a receipt or bill">
+              <Camera className="w-4 h-4" />
+            </button>
+            {speech.supported && (
+              <button type="button" onClick={() => (speech.listening ? speech.stop() : speech.start(lang))}
+                className="flex items-center justify-center shrink-0 rounded-xl"
+                style={{ width: 42, height: 42, background: speech.listening ? 'var(--danger)' : 'var(--input-bg)', border: '1px solid var(--card-border)', color: speech.listening ? '#fff' : 'var(--text-2)' }}
+                aria-label={speech.listening ? 'Stop listening' : 'Speak'}>
+                {speech.listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
+            )}
             <textarea
               ref={inputRef}
-              value={input}
+              value={speech.listening ? speech.interim || input : input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKey}
-              placeholder="Ask about your finances…"
+              placeholder={speech.listening ? 'Listening…' : 'Ask, or record: "tea 40 cash"'}
               rows={1}
               className="flex-1 resize-none rounded-2xl px-3.5 py-2.5 text-sm outline-none leading-relaxed"
               style={{

@@ -22,6 +22,7 @@ import {
   ListChecks,
   Repeat2,
   ArrowLeftRight,
+  CalendarRange,
 } from 'lucide-react'
 
 const navGroups = [
@@ -40,6 +41,7 @@ const navGroups = [
       { icon: Landmark, label: 'Loans', path: '/dashboard/loans' },
       { icon: PieChart, label: 'Budget', path: '/dashboard/budget' },
       { icon: Repeat2, label: 'Recurring', path: '/dashboard/recurring' },
+      { icon: CalendarRange, label: 'Forecast', path: '/dashboard/forecast' },
     ],
   },
   {

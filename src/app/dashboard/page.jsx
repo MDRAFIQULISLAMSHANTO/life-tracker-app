@@ -18,6 +18,7 @@ import { usePrivacy } from '../../context/PrivacyContext'
 import WalletCard from '../../components/dashboard/WalletCard'
 import { useTheme } from '../../context/ThemeContext'
 import { CATEGORICAL, chartMode, moneyColors } from '../../lib/chartColors'
+import { ledgerHref } from '../../lib/links'
 
 const ExpenseDonutChart = dynamic(() => import('../../components/charts/ExpenseDonutChart'), {
   loading: () => <div className="glass-card animate-pulse" style={{ height: 300 }} />,
@@ -98,7 +99,7 @@ export default function DashboardPage() {
   const router = useRouter()
   const {
     currency, ledgerMonthKey, transactionsInLedgerMonth,
-    monthIncome, monthExpense, monthNet, totalBalance, accountBalances,
+    monthIncome, monthExpense, monthNet, viewTotalBalance: totalBalance, viewBalances: accountBalances, isCurrentMonth,
     expenseByCategory, budgetRowsFull, transactions,
   } = useFinance()
   const { revealed } = usePrivacy()
@@ -133,6 +134,7 @@ export default function DashboardPage() {
       .slice(0, 10)
       .map((t) => ({
         id: t.id, type: t.type,
+        href: ledgerHref({ month: String(t.date).slice(0, 7), q: t.description || t.category }),
         title: t.description || t.category || 'Transaction',
         amount: t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0),
         category: t.category, time: t.date,
@@ -173,6 +175,10 @@ export default function DashboardPage() {
     return { progress: (now.getDate() / days) * 100, label: `Day ${now.getDate()} of ${days}` }
   }, [ledgerMonthKey])
 
+  const monthName = (() => {
+    const [y, m] = (ledgerMonthKey || '').split('-').map(Number)
+    return isCurrentMonth ? 'This month' : `${MONTH_SHORT[(m || 1) - 1]} ${y}`
+  })()
   const savingsRate = monthIncome > 0 ? Math.round((monthNet / monthIncome) * 100) : 0
   // Only spending in categories that have a budget counts against it.
   const budgeted = budgetRowsFull.filter((r) => Number(r.budget) > 0)
@@ -214,26 +220,27 @@ export default function DashboardPage() {
             formatCurrency={formatCurrency}
             monthNet={monthNet}
             monthIncome={monthIncome}
+            periodLabel={isCurrentMonth ? 'this month' : `in ${monthName}`}
           />
         </div>
 
         {/* Stats Grid */}
         <div ref={statsRef} className="lg:col-span-2 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 content-start">
           <SummaryCard title="Monthly Income" value={formatCurrency(monthIncome, currency)}
-            change="This month" changeType="neutral" icon={TrendingUp}
-            spark={sparks.income} sparkColor={money.income} />
+            change={monthName} changeType="neutral" icon={TrendingUp}
+            spark={sparks.income} sparkColor={money.income} href={ledgerHref({ month: ledgerMonthKey, type: 'income' })} />
           <SummaryCard title="Monthly Expense" value={formatCurrency(monthExpense, currency)}
-            change="This month" changeType="neutral" icon={TrendingDown}
-            spark={sparks.expense} sparkColor={money.expense} />
+            change={monthName} changeType="neutral" icon={TrendingDown}
+            spark={sparks.expense} sparkColor={money.expense} href={ledgerHref({ month: ledgerMonthKey, type: 'expense' })} />
           <SummaryCard title="Monthly Net" value={formatCurrency(monthNet, currency)}
             change={monthNet >= 0 ? 'Surplus' : 'Deficit'}
             changeType={monthNet >= 0 ? 'positive' : 'negative'} icon={Wallet}
-            spark={sparks.net} sparkColor={palette[6]} />
+            spark={sparks.net} sparkColor={palette[6]} href={ledgerHref({ month: ledgerMonthKey })} />
           <SummaryCard title="Savings Rate" value={`${Math.max(0, savingsRate)}%`}
             change="of income"
             changeType={savingsRate >= 20 ? 'positive' : savingsRate < 0 ? 'negative' : 'neutral'}
             icon={Percent}
-            spark={sparks.savings} sparkColor={palette[3]} />
+            spark={sparks.savings} sparkColor={palette[3]} href="/dashboard/forecast" />
         </div>
       </div>
 
@@ -256,9 +263,11 @@ export default function DashboardPage() {
         className="space-y-5 sm:space-y-6"
       >
         <div ref={chartsRef} className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
-          <DailyTrendChart data={dailyTrendData} />
-          <ExpenseDonutChart data={expenseData} />
-          <MonthlyTrendChart data={monthlyTrend} currency={currency} />
+          <DailyTrendChart data={dailyTrendData} onSelect={() => router.push(ledgerHref({ month: ledgerMonthKey }))} />
+          <ExpenseDonutChart data={expenseData} subtitle="By category · tap to see entries"
+            onSelect={(name) => router.push(ledgerHref({ month: ledgerMonthKey, type: 'expense', category: name }))} />
+          <MonthlyTrendChart data={monthlyTrend} currency={currency} subtitle="Income vs expense by month · tap a month"
+            onSelect={(row) => router.push(ledgerHref({ month: row.key }))} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 lg:gap-5">
             <InsightRings
               savingsRate={savingsRate}
@@ -267,12 +276,14 @@ export default function DashboardPage() {
               monthProgress={monthClock.progress}
               dayLabel={monthClock.label}
             />
-            <TopCategoriesChart rows={topCategoryRows} />
+            <TopCategoriesChart rows={topCategoryRows}
+              onSelect={(name) => router.push(ledgerHref({ month: ledgerMonthKey, type: 'expense', category: name }))} />
           </div>
         </div>
 
         {budgetChartRows.length > 0 && (
-          <BudgetBarChart rows={budgetChartRows} currency={currency} />
+          <BudgetBarChart rows={budgetChartRows} currency={currency}
+            onSelect={(row) => router.push(ledgerHref({ month: ledgerMonthKey, type: 'expense', category: row.category }))} />
         )}
       </div>
 

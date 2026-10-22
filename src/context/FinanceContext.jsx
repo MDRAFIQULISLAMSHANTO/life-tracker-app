@@ -6,7 +6,7 @@ import { CURRENCIES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../utils/cons
 import { isValidCurrencyCode } from '../utils/currencyOptions'
 import { localCacheKey, subscribeUserPayloadDoc, writeUserPayloadDoc } from '../lib/firestoreUserSync'
 import { mergeOneTimeDemoFinance } from '../lib/demoFinanceData'
-import { emiInterestDue, todayISO as localTodayISO } from '../lib/creditCard'
+import { emiInterestDue, owedOn, todayISO as localTodayISO } from '../lib/creditCard'
 
 const FinanceContext = createContext(null)
 
@@ -15,8 +15,10 @@ function safeId() {
   return `id_${Date.now()}_${Math.random().toString(16).slice(2)}`
 }
 
+/** Today in the user's own timezone — toISOString() is UTC, which in Dhaka dated anything before 6 am to yesterday. */
 function todayISODate() {
-  return new Date().toISOString().slice(0, 10)
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function monthKeyFromDate(d = new Date()) {
@@ -112,8 +114,31 @@ function normalizeAccount(raw) {
     acc.minDuePct = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : 5
     acc.minDueFloor = Math.max(0, Number(raw.minDueFloor) || 0)
     acc.openedOn = /^\d{4}-\d{2}-\d{2}$/.test(raw.openedOn || '') ? raw.openedOn : ''
+    // "I want this card cleared by <date>": the plan is worked out from it.
+    const t = raw.payoffTarget
+    acc.payoffTarget = t && /^\d{4}-\d{2}$/.test(t.month || '')
+      ? { month: t.month, setOn: /^\d{4}-\d{2}-\d{2}$/.test(t.setOn || '') ? t.setOn : todayISODate(), owedAtSet: Math.max(0, Number(t.owedAtSet) || 0) }
+      : null
+    // Statements typed in from the bank, one per month (the latest entry wins).
+    const byMonth = new Map()
+    ;(Array.isArray(raw.bankStatements) ? raw.bankStatements : []).forEach((b) => {
+      const close = /^\d{4}-\d{2}-\d{2}$/.test(b?.close || '') ? b.close : null
+      const balance = Number(b?.balance)
+      if (!close || !Number.isFinite(balance) || balance < 0) return
+      const n = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100) / 100)
+      byMonth.set(close.slice(0, 7), {
+        id: b.id || safeId(),
+        close,
+        balance: Math.round(balance * 100) / 100,
+        minDue: n(b.minDue),
+        due: /^\d{4}-\d{2}-\d{2}$/.test(b?.due || '') ? b.due : null,
+        outstanding: n(b.outstanding),
+        enteredOn: b.enteredOn || todayISODate(),
+      })
+    })
+    acc.bankStatements = [...byMonth.values()].sort((a, b) => a.close.localeCompare(b.close))
   } else {
-    for (const k of ['creditLimit', 'dueDay', 'statementDay', 'minDuePct', 'minDueFloor', 'openedOn']) delete acc[k]
+    for (const k of ['creditLimit', 'dueDay', 'statementDay', 'minDuePct', 'minDueFloor', 'openedOn', 'payoffTarget', 'bankStatements']) delete acc[k]
   }
   return acc
 }
@@ -129,10 +154,35 @@ export function isTransferTx(t) {
 
 /** Counts towards income/expense totals, charts and budgets. */
 export function countsAsCashflow(t) {
+  if (t?.cardAdjustment && t.type === 'income') return false // a correction down isn't earnings
   return (t?.type === 'income' || t?.type === 'expense') && !isTransferTx(t)
 }
 
+export const CARD_ADJUSTMENT_CATEGORY = 'Card adjustment'
+
 export const CARD_FEE_CATEGORY = 'Card fees & interest'
+
+/**
+ * A one-off money event you expect but that hasn't happened: a bonus, a
+ * laptop, a wedding gift. It feeds the forecast; marking it done records the
+ * real transaction and keeps the item as `done` with a link to it.
+ */
+function normalizePlanned(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const amount = Math.round(Number(raw.amount || 0) * 100) / 100
+  if (!(amount > 0)) return null
+  return {
+    id: raw.id || safeId(),
+    type: raw.type === 'income' ? 'income' : 'expense',
+    amount,
+    category: String(raw.category || '').trim() || 'Other',
+    description: String(raw.description || '').trim(),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(raw.date || '') ? raw.date : todayISODate(),
+    accountId: raw.accountId || null,
+    status: ['planned', 'done', 'skipped'].includes(raw.status) ? raw.status : 'planned',
+    txId: raw.txId || null,
+  }
+}
 
 /**
  * Turning a card purchase into monthly installments. The purchase itself is a
@@ -186,6 +236,7 @@ export function emptyFinance() {
     loans: [],
     recurring: [],
     cardEmis: [],
+    plannedItems: [],
     budgetsByMonth: {},
   }
 }
@@ -229,6 +280,7 @@ function normalizeLoan(raw) {
     extendedDate: raw.extendedDate ? String(raw.extendedDate).slice(0, 10) : borrowDate,
     reason: String(raw.reason || '').trim(),
     countInFinance,
+    accountId: raw.accountId || null,
     repayments: dedupedRepayments,
     autoPay: normalizeAutoPay(raw.autoPay),
   }
@@ -293,8 +345,9 @@ export function loanOutstanding(loan) {
  * borrowed: principal=income, repayment=expense. lent: principal=expense, repayment=income.
  * Returns [] when countInFinance is off (pure tracking, no balance effect).
  */
-function buildLoanTransactions(loan, accountId) {
+function buildLoanTransactions(loan, fallbackAccountId) {
   if (!loan.countInFinance) return []
+  const accountId = loan.accountId || fallbackAccountId
   const personTo = loan.person ? ` to ${loan.person}` : ''
   const personFrom = loan.person ? ` from ${loan.person}` : ''
   const txs = [
@@ -363,6 +416,7 @@ function normalizeFinancePayload(raw) {
     loans: Array.isArray(raw.loans) ? raw.loans.map(normalizeLoan).filter(Boolean) : [],
     recurring: Array.isArray(raw.recurring) ? raw.recurring.map(normalizeRecurring).filter(Boolean) : [],
     cardEmis: Array.isArray(raw.cardEmis) ? raw.cardEmis.map(normalizeCardEmi).filter(Boolean) : [],
+    plannedItems: Array.isArray(raw.plannedItems) ? raw.plannedItems.map(normalizePlanned).filter(Boolean) : [],
     budgetsByMonth: raw.budgetsByMonth && typeof raw.budgetsByMonth === 'object' ? raw.budgetsByMonth : {},
     // An account that already has transactions predates the first-run flow —
     // never interrupt it to ask questions it has effectively answered.
@@ -566,6 +620,27 @@ export function FinanceProvider({ children }) {
     })
     const totalBalance = accountBalances.reduce((s, a) => s + a.balance, 0)
 
+    // The viewed month drives every screen: balances are shown as they stood
+    // at the end of that month (today's for the current month).
+    const [lmY, lmM] = ledgerMonthKey.split('-').map(Number)
+    const monthEnd = `${ledgerMonthKey}-${String(new Date(lmY, lmM, 0).getDate()).padStart(2, '0')}`
+    const today = todayISODate()
+    const isCurrentMonth = ledgerMonthKey === today.slice(0, 7)
+    const isPastMonth = ledgerMonthKey < today.slice(0, 7)
+    const balancesAsOf = (iso) => state.accounts.map((acc) => {
+      let bal = acc.startingBalance || 0
+      state.transactions.forEach((t) => {
+        if (t.accountId !== acc.id || (iso && t.date > iso)) return
+        bal += t.type === 'expense' ? -Number(t.amount || 0) : Number(t.amount || 0)
+      })
+      return { ...acc, balance: Math.round(bal * 100) / 100 }
+    })
+    const viewBalances = isPastMonth ? balancesAsOf(monthEnd) : accountBalances
+    /** New entries land in the month you're looking at: today, or the same day of that month. */
+    const defaultEntryDate = isCurrentMonth
+      ? today
+      : `${ledgerMonthKey}-${String(Math.min(Number(today.slice(8, 10)), new Date(lmY, lmM, 0).getDate())).padStart(2, '0')}`
+
     const setLedgerMonthKey = (key) => {
       if (!key || !/^\d{4}-\d{2}$/.test(key)) return
       setState((prev) => ({ ...prev, ledgerMonthKey: key }))
@@ -706,6 +781,67 @@ export function FinanceProvider({ children }) {
         note: note ? `${card.name} bill payment: ${note}` : undefined,
         extra: { paymentKind: ['full', 'minimum', 'total', 'custom'].includes(kind) ? kind : 'custom' },
       })
+    }
+
+    /**
+     * Bring the card's balance in line with a figure from the bank by adding
+     * one correction entry on `date`. Owing more than Livio thinks usually means
+     * unrecorded spending or fees, so that side counts as an expense; owing
+     * less (a missed payment or refund) is a correction only.
+     */
+    const adjustCardTo = (prev, card, outstanding, date) => {
+      const owed = owedOn(card, prev.transactions, date)
+      const diff = Math.round((Number(outstanding) - owed) * 100) / 100
+      if (Math.abs(diff) < 0.01) return prev
+      const tx = {
+        id: safeId(), type: diff > 0 ? 'expense' : 'income', amount: Math.abs(diff), category: CARD_ADJUSTMENT_CATEGORY,
+        description: `Matched to bank: outstanding ${outstanding}`, date, accountId: card.id, cardAdjustment: true,
+      }
+      return { ...prev, transactions: [tx, ...prev.transactions] }
+    }
+
+    /** Enter the bill exactly as the bank printed it. */
+    const recordCardStatement = (cardId, { statementDate, balance, minDue, dueDate, outstanding, adjust } = {}) => {
+      const card = state.accounts.find((a) => a.id === cardId && a.kind === 'credit')
+      if (!card) return { ok: false, error: 'Card not found.' }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(statementDate || '')) return { ok: false, error: 'Enter the statement date.' }
+      if (statementDate > localTodayISO()) return { ok: false, error: 'The statement date can’t be in the future.' }
+      const bal = Number(balance)
+      if (!Number.isFinite(bal) || bal < 0) return { ok: false, error: 'Enter the statement balance.' }
+      if (dueDate && dueDate < statementDate) return { ok: false, error: 'The due date is before the statement date.' }
+      const hasOut = outstanding !== null && outstanding !== undefined && outstanding !== '' && Number.isFinite(Number(outstanding))
+      setState((prev) => {
+        const target = prev.accounts.find((a) => a.id === cardId)
+        if (!target) return prev
+        const entry = { id: safeId(), close: statementDate, balance: bal, minDue, due: dueDate || null, outstanding: hasOut ? Number(outstanding) : null, enteredOn: localTodayISO() }
+        const others = (target.bankStatements || []).filter((b) => b.close.slice(0, 7) !== statementDate.slice(0, 7))
+        const next = {
+          ...prev,
+          accounts: prev.accounts.map((a) => (a.id === cardId ? normalizeAccount({ ...a, bankStatements: [...others, entry] }) : a)),
+        }
+        return adjust && hasOut ? adjustCardTo(next, target, Number(outstanding), statementDate) : next
+      })
+      return { ok: true }
+    }
+
+    const deleteCardStatement = (cardId, statementId) => {
+      setState((prev) => ({
+        ...prev,
+        accounts: prev.accounts.map((a) => (a.id === cardId
+          ? normalizeAccount({ ...a, bankStatements: (a.bankStatements || []).filter((b) => b.id !== statementId) })
+          : a)),
+      }))
+      return { ok: true }
+    }
+
+    /** "The bank app says I owe X right now" — correct the live outstanding. */
+    const matchCardOutstanding = (cardId, outstanding, date) => {
+      const card = state.accounts.find((a) => a.id === cardId && a.kind === 'credit')
+      if (!card) return { ok: false, error: 'Card not found.' }
+      const n = Number(outstanding)
+      if (!Number.isFinite(n) || n < 0) return { ok: false, error: 'Enter what the bank shows as outstanding.' }
+      setState((prev) => adjustCardTo(prev, card, n, date || localTodayISO()))
+      return { ok: true }
     }
 
     /** Interest, late fee, annual fee… charged by the bank onto the card. */
@@ -955,42 +1091,126 @@ export function FinanceProvider({ children }) {
      * loan changes, so an edit here would be silently discarded later — the
      * loan itself is the thing to edit.
      */
+    /**
+     * Correct any entry. Only fields present in `patch` change.
+     *
+     * Entries that belong to something else are edited through it so the
+     * change sticks: a loan row updates the loan (its rows are rebuilt from
+     * it), a transfer leg moves both legs' amount and date together, and an EMI
+     * purchase keeps its plan's amount in step.
+     */
     const updateTransaction = (id, patch = {}) => {
       const existing = state.transactions.find((t) => t.id === id)
       if (!existing) return { ok: false, error: 'That entry no longer exists.' }
+
+      let amount
+      if (patch.amount !== undefined) {
+        amount = Math.round(Number(patch.amount) * 100) / 100
+        if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Amount must be > 0.' }
+      }
+      const date = patch.date !== undefined ? String(patch.date || '').slice(0, 10) || existing.date : undefined
+      const description = patch.description !== undefined ? String(patch.description || '').trim() : undefined
+
+      // Loan rows → edit the loan, then rebuild its rows.
       if (existing.sourceLoanId) {
-        return { ok: false, error: 'This entry comes from a loan. Edit the loan instead.' }
+        const loan = state.loans.find((l) => l.id === existing.sourceLoanId)
+        if (!loan) return { ok: false, error: 'The loan for this entry no longer exists.' }
+        let next = { ...loan }
+        if (existing.loanLeg === 'repayment') {
+          const others = loanPaid(loan) - Number((loan.repayments || []).find((r) => r.id === existing.loanRepaymentId)?.amount || 0)
+          if (amount !== undefined && others + amount > Number(loan.amount) + 0.001) {
+            return { ok: false, error: `Repayments would exceed the loan (${loan.amount}).` }
+          }
+          next.repayments = (loan.repayments || []).map((r) => (r.id === existing.loanRepaymentId
+            ? { ...r, ...(amount !== undefined ? { amount } : {}), ...(date ? { date } : {}), ...(description !== undefined ? { note: description.replace(/^Loan repayment[^:]*:?\s*/, '') } : {}) }
+            : r))
+        } else {
+          if (amount !== undefined && amount + 0.001 < loanPaid(loan)) return { ok: false, error: 'The loan can’t be less than what’s already repaid.' }
+          if (amount !== undefined) next.amount = amount
+          if (date) next.borrowDate = date
+        }
+        if (patch.accountId) next.accountId = patch.accountId
+        setState((prev) => ({
+          ...prev,
+          loans: prev.loans.map((l) => (l.id === loan.id ? next : l)),
+          transactions: [...buildLoanTransactions(next, prev.accounts[0]?.id ?? null), ...prev.transactions.filter((t) => t.sourceLoanId !== loan.id)],
+        }))
+        return { ok: true }
       }
+
+      // Transfer legs → amount and date move both sides; account and note are per side.
       if (existing.transferId) {
-        return { ok: false, error: 'This is one side of a transfer. Delete it and make the transfer again.' }
-      }
-      if (existing.sourceEmiId) {
-        return { ok: false, error: 'This entry comes from a card EMI plan. Change the plan instead.' }
+        const pair = state.transactions.find((t) => t.transferId === existing.transferId && t.id !== id)
+        const newAccount = patch.accountId || existing.accountId
+        if (pair && newAccount === pair.accountId) return { ok: false, error: 'Both sides of a transfer can’t be the same account.' }
+        setState((prev) => ({
+          ...prev,
+          transactions: prev.transactions.map((t) => {
+            if (t.id === id) {
+              return { ...t, ...(amount !== undefined ? { amount } : {}), ...(date ? { date } : {}), ...(description !== undefined ? { description } : {}), accountId: newAccount }
+            }
+            if (pair && t.id === pair.id) {
+              const ref = existing.type === 'expense' ? { fromAccountId: newAccount } : { toAccountId: newAccount }
+              return { ...t, ...(amount !== undefined ? { amount } : {}), ...(date ? { date } : {}), ...ref }
+            }
+            return t
+          }),
+        }))
+        return { ok: true }
       }
 
       const next = { ...existing }
-
-      if (patch.amount !== undefined) {
-        const num = Number(patch.amount)
-        if (!Number.isFinite(num) || num <= 0) return { ok: false, error: 'Amount must be > 0.' }
-        next.amount = Math.round(num * 100) / 100
-      }
+      if (amount !== undefined) next.amount = amount
       if (patch.type !== undefined) {
-        if (patch.type !== 'income' && patch.type !== 'expense') {
-          return { ok: false, error: 'Transaction type is required.' }
-        }
+        if (patch.type !== 'income' && patch.type !== 'expense') return { ok: false, error: 'Transaction type is required.' }
         next.type = patch.type
       }
       if (patch.category !== undefined) next.category = String(patch.category || '').trim() || 'Other'
-      if (patch.description !== undefined) next.description = String(patch.description || '').trim()
-      if (patch.date !== undefined) next.date = String(patch.date || '').slice(0, 10) || existing.date
+      if (description !== undefined) next.description = description
+      if (date) next.date = date
       if (patch.accountId !== undefined) next.accountId = patch.accountId || existing.accountId
+
+      // An EMI purchase stays on its card, and its plan follows the new amount/date.
+      const emi = existing.emiId ? state.cardEmis.find((e) => e.id === existing.emiId) : null
+      if (emi && next.accountId !== emi.cardId) return { ok: false, error: 'This purchase is on EMI with its card. Delete the EMI plan to move it.' }
 
       setState((prev) => ({
         ...prev,
         transactions: prev.transactions.map((t) => (t.id === id ? next : t)),
+        cardEmis: emi
+          ? prev.cardEmis.map((e) => (e.id === emi.id ? normalizeCardEmi({ ...e, principal: next.amount, purchaseDate: next.date }) : e))
+          : prev.cardEmis,
       }))
       return { ok: true, tx: next }
+    }
+
+    /**
+     * Change an EMI plan. Interest already posted is withdrawn and re-posted
+     * from the new schedule by the usual effect; the fee row follows the fee.
+     */
+    const updateCardEmi = (id, patch = {}) => {
+      const emi = state.cardEmis.find((e) => e.id === id)
+      if (!emi) return { ok: false, error: 'That EMI plan no longer exists.' }
+      const next = normalizeCardEmi({ ...emi, ...patch, id, cardId: emi.cardId, purchaseTxId: emi.purchaseTxId })
+      if (!next) return { ok: false, error: 'Enter the amount and number of months.' }
+      setState((prev) => {
+        let transactions = prev.transactions
+          .filter((t) => !(t.sourceEmiId === id && t.emiLeg === 'interest'))
+          .map((t) => (t.id === emi.purchaseTxId ? { ...t, amount: next.principal, date: next.purchaseDate, description: next.description } : t))
+        const feeRow = transactions.find((t) => t.sourceEmiId === id && t.emiLeg === 'fee')
+        if (next.fee > 0 && feeRow) {
+          transactions = transactions.map((t) => (t.id === feeRow.id ? { ...t, amount: next.fee, date: next.purchaseDate } : t))
+        } else if (next.fee > 0) {
+          transactions = [{
+            id: safeId(), type: 'expense', amount: next.fee, category: CARD_FEE_CATEGORY, description: `EMI processing fee: ${next.description}`,
+            date: next.purchaseDate, accountId: next.cardId, sourceEmiId: id, emiLeg: 'fee',
+          }, ...transactions]
+        } else if (feeRow) {
+          transactions = transactions.filter((t) => t.id !== feeRow.id)
+        }
+        return { ...prev, transactions, cardEmis: prev.cardEmis.map((e) => (e.id === id ? next : e)) }
+      })
+      return { ok: true }
     }
 
 
@@ -1125,9 +1345,10 @@ export function FinanceProvider({ children }) {
     /**
      * Bulk append transactions (e.g. Excel import). Each row: { date, type, amount, category?, description?, accountId?, sourceLoanId? }
      */
-    const importTransactionsFromRows = (rawRows) => {
+    const importTransactionsFromRows = (rawRows, { importId } = {}) => {
       if (!Array.isArray(rawRows) || !rawRows.length) return { ok: false, error: 'No rows to import.' }
-      const defaultAccount = state.accounts[0]?.id || null
+      const defaultAccount = state.accounts.find((a) => a.kind !== 'credit')?.id || state.accounts[0]?.id || null
+      const knownIds = new Set(state.accounts.map((a) => a.id))
       const built = []
       const rowErrors = []
       rawRows.forEach((r, i) => {
@@ -1154,9 +1375,10 @@ export function FinanceProvider({ children }) {
           category: String(r.category || '').trim() || 'Other',
           description: String(r.description || '').trim(),
           date,
-          accountId: r.accountId ? String(r.accountId).trim() : defaultAccount,
+          accountId: r.accountId && knownIds.has(String(r.accountId).trim()) ? String(r.accountId).trim() : defaultAccount,
         }
         if (sid) tx.sourceLoanId = sid
+        if (importId) tx.importId = importId
         built.push(tx)
       })
       if (!built.length) {
@@ -1171,7 +1393,74 @@ export function FinanceProvider({ children }) {
     }
 
     /** `autoPay` undefined keeps the loan's current plan; null removes it. */
-    const upsertLoan = ({ id, direction, amount, borrowDate, extendedDate, reason, countInFinance, person, autoPay }) => {
+    /** Take back everything one import added — for a wrong file or mapping. */
+    const undoImport = (importId) => {
+      if (!importId) return { ok: false }
+      const n = state.transactions.filter((t) => t.importId === importId).length
+      setState((prev) => ({ ...prev, transactions: prev.transactions.filter((t) => t.importId !== importId) }))
+      return { ok: true, removed: n }
+    }
+
+    // ── Payoff target & planned items ──────────────────────────────────
+    const setCardPayoffTarget = (cardId, month) => {
+      const card = state.accounts.find((a) => a.id === cardId && a.kind === 'credit')
+      if (!card) return { ok: false, error: 'Card not found.' }
+      if (month && !/^\d{4}-\d{2}$/.test(month)) return { ok: false, error: 'Pick a month.' }
+      if (month && month < monthKeyFromDate(new Date())) return { ok: false, error: 'Pick this month or later.' }
+      const bal = accountBalances.find((a) => a.id === cardId)?.balance || 0
+      setState((prev) => ({
+        ...prev,
+        accounts: prev.accounts.map((a) => (a.id === cardId
+          ? normalizeAccount({ ...a, payoffTarget: month ? { month, setOn: localTodayISO(), owedAtSet: creditOwed(bal) } : null })
+          : a)),
+      }))
+      return { ok: true }
+    }
+
+    const savePlannedItem = (payload) => {
+      const item = normalizePlanned({ ...payload, id: payload.id || safeId() })
+      if (!item) return { ok: false, error: 'Amount must be > 0.' }
+      setState((prev) => {
+        const exists = prev.plannedItems.some((p) => p.id === item.id)
+        return {
+          ...prev,
+          plannedItems: exists ? prev.plannedItems.map((p) => (p.id === item.id ? item : p)) : [item, ...prev.plannedItems],
+        }
+      })
+      return { ok: true, item }
+    }
+
+    const deletePlannedItem = (id) => {
+      setState((prev) => ({ ...prev, plannedItems: prev.plannedItems.filter((p) => p.id !== id) }))
+      return { ok: true }
+    }
+
+    /** It happened: record the real entry (today unless given) and keep the plan as done. */
+    const completePlannedItem = (id, { amount, date } = {}) => {
+      const item = state.plannedItems.find((p) => p.id === id)
+      if (!item) return { ok: false, error: 'That plan no longer exists.' }
+      const res = addTransaction({
+        type: item.type,
+        amount: amount ?? item.amount,
+        category: item.category,
+        description: item.description || 'Planned',
+        date: date || localTodayISO(),
+        accountId: item.accountId,
+      })
+      if (!res.ok) return res
+      setState((prev) => ({
+        ...prev,
+        plannedItems: prev.plannedItems.map((p) => (p.id === id ? { ...p, status: 'done', txId: res.tx.id } : p)),
+      }))
+      return { ok: true }
+    }
+
+    const skipPlannedItem = (id) => {
+      setState((prev) => ({ ...prev, plannedItems: prev.plannedItems.map((p) => (p.id === id ? { ...p, status: 'skipped' } : p)) }))
+      return { ok: true }
+    }
+
+    const upsertLoan = ({ id, direction, amount, borrowDate, extendedDate, reason, countInFinance, person, autoPay, accountId }) => {
       const num = Number(amount)
       if (!Number.isFinite(num) || num <= 0) return { ok: false, error: 'Amount must be > 0.' }
       const loanId = id || safeId()
@@ -1186,6 +1475,7 @@ export function FinanceProvider({ children }) {
           reason: String(reason || '').trim(),
           person: String(person || '').trim(),
           countInFinance: !!countInFinance,
+          accountId: accountId !== undefined ? accountId || null : existing?.accountId || null,
           repayments: existing?.repayments || [],
           autoPay: autoPay === undefined ? existing?.autoPay || null : normalizeAutoPay(autoPay),
         }
@@ -1362,6 +1652,14 @@ export function FinanceProvider({ children }) {
       budgetRowsFull,
       lifetimeNet,
       accountBalances,
+      balancesAsOf,
+      viewBalances,
+      viewTotalBalance: viewBalances.reduce((s, a) => s + a.balance, 0),
+      monthEnd,
+      isCurrentMonth,
+      isPastMonth,
+      defaultEntryDate,
+      today,
       totalBalance,
       addAccount,
       updateAccountCredit,
@@ -1369,8 +1667,12 @@ export function FinanceProvider({ children }) {
       transferFunds,
       availableCredit,
       addCardCharge,
+      recordCardStatement,
+      deleteCardStatement,
+      matchCardOutstanding,
       cardEmis: state.cardEmis,
       addCardEmi,
+      updateCardEmi,
       closeCardEmi,
       deleteCardEmi,
       cardEmiInterestDue,
@@ -1396,6 +1698,13 @@ export function FinanceProvider({ children }) {
       skipRecurring,
       runAutoRecurring,
       importTransactionsFromRows,
+      undoImport,
+      setCardPayoffTarget,
+      plannedItems: state.plannedItems,
+      savePlannedItem,
+      deletePlannedItem,
+      completePlannedItem,
+      skipPlannedItem,
       upsertLoan,
       loanInstallmentsDue,
       runAutoLoanInstallments,

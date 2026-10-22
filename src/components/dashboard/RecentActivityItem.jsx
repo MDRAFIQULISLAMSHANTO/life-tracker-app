@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { ArrowDownCircle, ArrowUpCircle, FileText, Calendar, ArrowLeftRight } from 'lucide-react'
 import { formatCurrency } from '../../utils/formatters'
 import { MASK, usePrivacy } from '../../context/PrivacyContext'
@@ -19,9 +20,11 @@ function RecentActivityItem({ activity }) {
   const cfg = CONFIG[activity.type] || CONFIG.note
   const { Icon } = cfg
 
+  const Row = activity.href ? Link : 'div'
   return (
-    <div
-      className="flex items-center gap-3 py-3"
+    <Row
+      {...(activity.href ? { href: activity.href } : {})}
+      className="flex items-center gap-3 py-3 transition-opacity hover:opacity-80"
       style={{ borderBottom: '1px solid var(--card-border)' }}
     >
       <div
@@ -49,7 +52,7 @@ function RecentActivityItem({ activity }) {
           {revealed ? `${activity.amount >= 0 ? '+' : ''}${formatCurrency(Math.abs(activity.amount), currency)}` : MASK}
         </span>
       )}
-    </div>
+    </Row>
   )
 }
 

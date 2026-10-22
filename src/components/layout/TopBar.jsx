@@ -12,7 +12,7 @@ import Logo from '../common/Logo'
 function TopBar({ onMenuClick }) {
   const router = useRouter()
   const { user } = useAuth()
-  const { currency, ledgerMonthKey, shiftLedgerMonth } = useFinance()
+  const { currency, ledgerMonthKey, shiftLedgerMonth, setLedgerMonthKey, isCurrentMonth, today } = useFinance()
   const { openQuickAdd } = useQuickAdd()
   const { theme, toggleTheme } = useTheme()
 
@@ -50,11 +50,19 @@ function TopBar({ onMenuClick }) {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span suppressHydrationWarning className="min-w-[80px] sm:min-w-[120px] text-center text-xs font-bold tracking-tight" style={{ color: 'var(--text-1)' }}>
+            {/* Tap the label to jump to any month; the native picker is a month grid on phones. */}
+            <label className="relative min-w-[80px] sm:min-w-[120px] text-center text-xs font-bold tracking-tight cursor-pointer" style={{ color: 'var(--text-1)' }}>
               <span suppressHydrationWarning className="hidden sm:inline">{monthNames[labelMonth]}</span>
               <span suppressHydrationWarning className="sm:hidden">{monthNames[labelMonth].slice(0, 3)}</span>
               {' '}{labelYear}
-            </span>
+              <input
+                type="month"
+                value={ledgerMonthKey || ''}
+                onChange={(e) => e.target.value && setLedgerMonthKey(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer"
+                aria-label="Choose month"
+              />
+            </label>
             <button
               onClick={() => shiftLedgerMonth(1)}
               className="rounded-lg p-1 transition-colors hover:opacity-70"
@@ -63,6 +71,13 @@ function TopBar({ onMenuClick }) {
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
+          {!isCurrentMonth && today && (
+            <button type="button" onClick={() => setLedgerMonthKey(today.slice(0, 7))}
+              className="flex-shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold"
+              style={{ background: 'rgba(var(--accent-rgb),0.1)', color: 'var(--accent)' }}>
+              Today
+            </button>
+          )}
         </div>
 
         {/* Right */}

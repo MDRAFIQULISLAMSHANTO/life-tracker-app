@@ -143,6 +143,11 @@ export function emiInterestDue(card, emi, iso) {
 
 // ── Statements ─────────────────────────────────────────────────────────────
 
+/** What was owed on the card at the end of `iso`. */
+export function owedOn(card, allTx, iso) {
+  return owedAt(card, allTx.filter((t) => t.accountId === card.id && t.date), iso)
+}
+
 function owedAt(card, txs, iso) {
   let bal = Number(card.startingBalance || 0)
   for (const t of txs) {
@@ -210,13 +215,21 @@ export function buildCardLedger(card, allTx, emis = [], accountsById = {}, today
     .filter((t) => t.accountId === card.id && t.date)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
 
+  // Statements typed in from the bank replace the calculated one for that month —
+  // the bank's figure is the one that has to be paid.
+  const bankByMonth = new Map((card.bankStatements || []).map((b) => [b.close.slice(0, 7), b]))
+  const closeIn = (mk) => bankByMonth.get(mk)?.close || closeDateFor(card, mk)
+
   const opened = card.openedOn || txs[0]?.date || today
-  const startIso = txs[0] && txs[0].date < opened ? txs[0].date : opened
+  const earliestBank = [...bankByMonth.values()].map((b) => b.close).sort()[0]
+  const startIso = [opened, txs[0]?.date, earliestBank].filter(Boolean).sort()[0]
 
   const closes = []
-  for (let c = firstCloseOnOrAfter(card, startIso); c <= today && closes.length < 60; ) {
+  let mk = startIso.slice(0, 7)
+  if (closeIn(mk) < startIso) mk = addMonths(mk, 1)
+  for (let c = closeIn(mk); c <= today && closes.length < 60; c = closeIn(mk)) {
     closes.push(c)
-    c = closeDateFor(card, addMonths(c.slice(0, 7), 1))
+    mk = addMonths(mk, 1)
   }
 
   const payments = txs.filter(isCardPayment).map((t) => ({
@@ -229,14 +242,18 @@ export function buildCardLedger(card, allTx, emis = [], accountsById = {}, today
   let carryPastDue = 0
   closes.forEach((close, i) => {
     const nextClose = closes[i + 1] || null
-    const due = dueDateFor(card, close)
-    const balance = Math.max(0, round2(owedAt(card, txs, close) - unbilledEmiAt(card, emis, close)))
+    const bank = bankByMonth.get(close.slice(0, 7))
+    const computedBalance = Math.max(0, round2(owedAt(card, txs, close) - unbilledEmiAt(card, emis, close)))
+    const balance = bank ? round2(bank.balance) : computedBalance
+    const due = bank?.due || dueDateFor(card, close)
     const emiPart = Math.min(balance, emiBilledOn(card, emis, close))
     const pct = Number(card.minDuePct ?? 5) / 100
     const floor = Number(card.minDueFloor || 0)
     const revolving = Math.max(0, balance - emiPart)
     let minDue = revolving > 0 ? Math.max(floor, revolving * pct) : 0
     minDue = round2(Math.min(balance, minDue + emiPart + carryPastDue))
+    // The bank's minimum already includes anything past due.
+    if (bank && bank.minDue != null) minDue = round2(Math.min(balance, bank.minDue))
 
     const windowEnd = nextClose || today
     const paidList = payments.filter((p) => p.date > close && p.date <= windowEnd)
@@ -254,6 +271,10 @@ export function buildCardLedger(card, allTx, emis = [], accountsById = {}, today
     const credits = txs.filter((t) => t.type === 'income' && !isCardPayment(t) && (!prevClose || t.date > prevClose) && t.date <= close)
 
     statements.push({
+      source: bank ? 'bank' : 'calculated',
+      bankId: bank?.id || null,
+      bankOutstanding: bank?.outstanding ?? null,
+      computedBalance,
       close,
       periodStart: prevClose ? addDays(prevClose, 1) : startIso,
       due,
@@ -297,6 +318,8 @@ export function buildCardLedger(card, allTx, emis = [], accountsById = {}, today
       dueOn: dueDateFor(card, nextClose),
       spends: [...cycleSpends].reverse(),
       spent: round2(cycleSpends.reduce((s, t) => s + Number(t.amount || 0), 0)),
+      // EMI purchases bill as installments, not in one go.
+      billable: round2(cycleSpends.filter((t) => !t.emiId).reduce((s, t) => s + Number(t.amount || 0), 0)),
     },
     payments: [...payments].reverse(),
   }

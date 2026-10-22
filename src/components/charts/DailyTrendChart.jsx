@@ -6,7 +6,7 @@ import { useTheme } from '../../context/ThemeContext'
 import { moneyColors } from '../../lib/chartColors'
 import { useFinance } from '../../context/FinanceContext'
 
-function DailyTrendChart({ data = [] }) {
+function DailyTrendChart({ data = [], onSelect }) {
   const { theme } = useTheme()
   const C = moneyColors(theme)
   const { currency } = useFinance()
@@ -45,7 +45,7 @@ function DailyTrendChart({ data = [] }) {
       </div>
       {data.length > 0 ? (
         <ResponsiveContainer width="100%" height={260}>
-          <AreaChart data={data} margin={{ top: 10, right: 10, left: 10, bottom: 5 }}>
+          <AreaChart data={data} margin={{ top: 10, right: 10, left: 10, bottom: 5 }} onClick={onSelect ? (st) => st?.activePayload?.[0]?.payload && onSelect(st.activePayload[0].payload) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
             <defs>
               <linearGradient id="gradIncome" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={C.income} stopOpacity={0.25} />

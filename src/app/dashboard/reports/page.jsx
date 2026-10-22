@@ -1,17 +1,14 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BarChart3, ChevronDown, Download, FileSpreadsheet, TrendingDown, TrendingUp, Upload } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, countsAsCashflow } from '../../../context/FinanceContext'
 import { formatCurrency } from '../../../utils/formatters'
 import ExpenseDonutChart from '../../../components/charts/ExpenseDonutChart'
 import DailyTrendChart from '../../../components/charts/DailyTrendChart'
-import {
-  downloadMonthExcelReport,
-  downloadImportTemplate,
-  parseTransactionsFromExcelFile,
-} from '../../../lib/excelFinance'
+import { downloadMonthExcelReport } from '../../../lib/excelFinance'
+import ImportSheet from '../../../components/finance/ImportSheet'
 
 function buildDailyTrendForMonth(ledgerMonthKey, transactions) {
   if (!ledgerMonthKey) return []
@@ -45,15 +42,12 @@ const cardStyle = {
 
 export default function ReportsPage() {
   const { user, loading } = useAuth()
-  const fileInputRef = useRef(null)
-  const [importMsg, setImportMsg] = useState('')
-  const [importBusy, setImportBusy] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
 
   const {
     currency,
     transactions,
     ledgerMonthKey,
-    importTransactionsFromRows,
   } = useFinance()
 
   const monthTx = useMemo(() => {
@@ -104,49 +98,6 @@ export default function ReportsPage() {
     })
   }
 
-  const handleImportFile = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    setImportBusy(true)
-    setImportMsg('')
-    try {
-      const buf = await file.arrayBuffer()
-      const parsed = parseTransactionsFromExcelFile(buf)
-      if (!parsed.ok) {
-        setImportMsg(parsed.error || 'Could not read file.')
-        setImportBusy(false)
-        return
-      }
-      if (parsed.rowErrors?.length) {
-        setImportMsg(`Skipped: ${parsed.rowErrors.slice(0, 5).join('; ')}${parsed.rowErrors.length > 5 ? '…' : ''}`)
-      }
-      if (!parsed.rows.length) {
-        setImportMsg((m) => m || 'No data rows found under the headers.')
-        setImportBusy(false)
-        return
-      }
-      const result = importTransactionsFromRows(parsed.rows)
-      if (!result.ok) {
-        setImportMsg(result.error || 'Import failed.')
-        setImportBusy(false)
-        return
-      }
-      const parts = [`Imported ${result.inserted} transaction(s).`]
-      if (parsed.rowErrors?.length) {
-        parts.push(`File had ${parsed.rowErrors.length} invalid row(s) (skipped before import).`)
-      }
-      if (result.rowErrors?.length) {
-        parts.push(result.rowErrors.slice(0, 4).join(' '))
-        if (result.rowErrors.length > 4) parts.push('…')
-      }
-      setImportMsg(parts.join(' '))
-    } catch (err) {
-      setImportMsg(err?.message || 'Failed to read file.')
-    }
-    setImportBusy(false)
-  }
-
   if (loading) return <div className="text-sm" style={{ color: 'var(--text-2)' }}>Loading…</div>
   if (!user) return null
 
@@ -161,7 +112,7 @@ export default function ReportsPage() {
           <p className="mt-2 text-sm sm:text-base font-medium" style={{ color: 'var(--text-2)' }}>
             Overview for{' '}
             <span className="font-semibold" style={{ color: 'var(--accent)' }}>{ledgerMonthKey}</span>
-            {' '}· Export to Excel or import rows using the template.
+            {' '}· Export to Excel, or import from Excel, CSV or Google Sheets.
           </p>
         </div>
 
@@ -198,42 +149,19 @@ export default function ReportsPage() {
           >
             <button
               type="button"
-              onClick={downloadImportTemplate}
-              style={{
-                flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                gap: 8, padding: '10px 16px', minHeight: 44, borderRadius: 12,
-                border: '1px solid var(--card-border)',
-                background: 'var(--input-bg)',
-                color: 'var(--text-1)', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                fontFamily: 'inherit',
-              }}
-            >
-              <FileSpreadsheet style={{ width: 16, height: 16, flexShrink: 0 }} />
-              Template
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={importBusy}
+              onClick={() => setImportOpen(true)}
               style={{
                 flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 gap: 8, padding: '10px 16px', minHeight: 44, borderRadius: 12,
                 border: '1px solid var(--accent)',
                 background: 'rgba(var(--accent-rgb),0.08)',
                 color: 'var(--accent)', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                fontFamily: 'inherit', opacity: importBusy ? 0.5 : 1,
+                fontFamily: 'inherit',
               }}
             >
               <Upload style={{ width: 16, height: 16, flexShrink: 0 }} />
-              {importBusy ? 'Importing…' : 'Import'}
+              Import
             </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              style={{ display: 'none' }}
-              onChange={handleImportFile}
-            />
             <button
               type="button"
               onClick={handleExportExcel}
@@ -251,24 +179,6 @@ export default function ReportsPage() {
           </div>
         </details>
       </div>
-
-      {importMsg && (
-        <div style={{
-          fontSize: 13, borderRadius: 12,
-          border: '1px solid var(--card-border)',
-          background: 'var(--input-bg)',
-          padding: '12px 16px',
-          color: 'var(--text-1)',
-        }}>{importMsg}</div>
-      )}
-
-      <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: -8 }}>
-        Import: use the <strong style={{ color: 'var(--text-2)' }}>Transactions</strong> sheet; row 1 headers must be Date, Type, Amount, Category,
-        Description, AccountId, SourceLoanId. Types:{' '}
-        <code style={{ fontSize: 11, background: 'var(--input-bg)', padding: '1px 5px', borderRadius: 4 }}>income</code>,{' '}
-        <code style={{ fontSize: 11, background: 'var(--input-bg)', padding: '1px 5px', borderRadius: 4 }}>expense</code>,{' '}
-        <code style={{ fontSize: 11, background: 'var(--input-bg)', padding: '1px 5px', borderRadius: 4 }}>loan</code>.
-      </p>
 
       {/* Stat cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -295,6 +205,8 @@ export default function ReportsPage() {
         <ExpenseDonutChart data={expenseByCategory} />
         <DailyTrendChart data={trendMonth} />
       </div>
+
+      {importOpen && <ImportSheet open onClose={() => setImportOpen(false)} />}
     </div>
   )
 }
