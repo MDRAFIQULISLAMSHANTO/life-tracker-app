@@ -14,11 +14,13 @@ export async function POST(req) {
     if (!Array.isArray(messages) || !messages.length) {
       return Response.json({ error: 'messages array required' }, { status: 400 })
     }
+    // The snapshot is built by the client, so bound what reaches the model.
+    const snapshot = financeContext ? JSON.stringify(financeContext).slice(0, 6000) : ''
 
     const system = `You are Livio AI, the assistant inside the user's personal finance and life app. Warm, direct, practical. Keep replies short (1-3 short paragraphs) unless asked for detail. Relate advice to the user's actual numbers.
 
 User's current financial snapshot:
-${financeContext ? JSON.stringify(financeContext) : 'No data yet'}
+${snapshot || 'No data yet'}
 
 ${actionsPrompt(captureContext)}
 

@@ -7,6 +7,7 @@ import { ArrowLeftRight, Camera, Pencil, Plus, Search, Trash2, Upload, X } from 
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, isTransferTx } from '../../../context/FinanceContext'
 import { usePrivacy } from '../../../context/PrivacyContext'
+import { useToast } from '../../../context/ToastContext'
 import { formatCurrency } from '../../../utils/formatters'
 import TransactionEditSheet from '../../../components/finance/TransactionEditSheet'
 import ImportSheet from '../../../components/finance/ImportSheet'
@@ -51,7 +52,13 @@ function Ledger() {
     transactions,
     addTransaction,
     deleteTransaction,
+    restoreTransactions,
   } = useFinance()
+  const toast = useToast()
+  const removeWithUndo = (t) => {
+    const res = deleteTransaction(t.id)
+    if (res?.removed?.length) toast.show(`Deleted ${t.description || t.category}`, { actionLabel: 'Undo', onAction: () => restoreTransactions(res.removed) })
+  }
   const { mask } = usePrivacy()
 
   // Filters arrive in the URL from drill-downs (a chart bar, an account, a category).
@@ -322,7 +329,7 @@ function Ledger() {
                           style={{ background: 'var(--input-bg)', color: 'var(--text-2)' }}>
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
-                        <button type="button" onClick={() => deleteTransaction(t.id)} aria-label="Delete entry"
+                        <button type="button" onClick={() => removeWithUndo(t)} aria-label="Delete entry"
                           className="flex h-8 w-8 items-center justify-center rounded-lg transition-opacity hover:opacity-70"
                           style={{ background: 'rgba(220,38,38,0.08)', color: 'var(--danger)' }}>
                           <Trash2 className="h-3.5 w-3.5" />

@@ -190,7 +190,7 @@ const KINDS = [
   { value: 'numeric', label: 'A number to reach' },
 ]
 
-export function GoalFormSheet({ open, onClose, goal }) {
+export function GoalFormSheet({ open, onClose, goal, parentGoalId, defaultCategory }) {
   const { upsertGoal, deleteGoal, goals } = useGrowth()
   const editing = !!goal
 
@@ -208,8 +208,10 @@ export function GoalFormSheet({ open, onClose, goal }) {
   const [current, setCurrent] = useState(String(goal?.current || ''))
   const [unit, setUnit] = useState(goal?.unit || '')
   const [dueDate, setDueDate] = useState(goal?.dueDate || '')
-  const [category, setCategory] = useState(goal?.category || '')
+  const [category, setCategory] = useState(goal?.category || defaultCategory || '')
   const [error, setError] = useState('')
+  // Top-level goals read as projects; anything under one is a sub-goal.
+  const noun = (goal?.parentGoalId ?? parentGoalId) ? 'sub-goal' : 'project'
 
   const submit = (e) => {
     e.preventDefault()
@@ -229,7 +231,7 @@ export function GoalFormSheet({ open, onClose, goal }) {
       milestones: goal?.milestones || [],
       linkedHabitIds: goal?.linkedHabitIds || [],
       financeLink: goal?.financeLink,
-      parentGoalId: goal?.parentGoalId,
+      parentGoalId: goal?.parentGoalId ?? parentGoalId ?? null,
       referenceSlug: goal?.referenceSlug,
     })
     if (!res.ok) {
@@ -240,9 +242,9 @@ export function GoalFormSheet({ open, onClose, goal }) {
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={editing ? 'Edit goal' : 'New goal'}>
+    <Sheet open={open} onClose={onClose} title={editing ? `Edit ${noun}` : `New ${noun}`}>
       <form onSubmit={submit} className="flex flex-col gap-3.5">
-        <Field label="Goal">
+        <Field label={noun === 'project' ? 'Project' : 'Sub-goal'}>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Save ৳2,00,000" required />
         </Field>
         <Field label="Why it matters" hint="The reason you'll read on a bad day">
@@ -282,7 +284,7 @@ export function GoalFormSheet({ open, onClose, goal }) {
           <Field label="Due date">
             <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </Field>
-          <Field label="Category" hint="Groups the goals page">
+          <Field label="Category" hint="Groups projects on the Growth page">
             <Input
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -304,7 +306,7 @@ export function GoalFormSheet({ open, onClose, goal }) {
         )}
 
         <Button type="submit" size="lg" full>
-          {editing ? 'Save goal' : 'Add goal'}
+          {editing ? 'Save' : `Add ${noun}`}
         </Button>
 
         {editing && (
@@ -317,7 +319,7 @@ export function GoalFormSheet({ open, onClose, goal }) {
             }}
           >
             <Trash2 className="h-4 w-4" />
-            Delete goal
+            Delete {noun}
           </Button>
         )}
       </form>

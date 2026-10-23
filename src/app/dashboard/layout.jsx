@@ -10,6 +10,7 @@ import { DashboardTodayProvider } from '../../context/DashboardTodayContext'
 import { PrivacyProvider } from '../../context/PrivacyContext'
 import { GrowthProvider } from '../../context/GrowthContext'
 import { QuickAddProvider } from '../../context/QuickAddContext'
+import { ToastProvider } from '../../context/ToastContext'
 import ReminderRunner from '../../components/ReminderRunner'
 import FirstRunSheet from '../../components/dashboard/FirstRunSheet'
 
@@ -32,6 +33,7 @@ export default function DashboardLayout({ children }) {
         <ContentProvider>
         <PrivacyProvider>
         <QuickAddProvider>
+        <ToastProvider>
           <div className="app-shell-h flex overflow-hidden bg-light-gradient dark:bg-dark-gradient" style={{ minHeight: 0 }}>
             <Sidebar isOpen={sidebarOpen} onToggle={() => setSidebarOpen((o) => !o)} />
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -51,6 +53,7 @@ export default function DashboardLayout({ children }) {
             <ReminderRunner />
             <FirstRunSheet />
           </div>
+        </ToastProvider>
         </QuickAddProvider>
         </PrivacyProvider>
         </ContentProvider>

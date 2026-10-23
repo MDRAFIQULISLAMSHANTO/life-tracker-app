@@ -6,7 +6,8 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { Check, ExternalLink, Pencil, Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { Check, ExternalLink, FolderKanban, Pencil, Trash2 } from 'lucide-react'
 import { TASK_PRIORITIES, useDashboardToday } from '../../context/DashboardTodayContext'
 import { useGrowth } from '../../context/GrowthContext'
 import { todayKey, tomorrowKey } from '../../lib/growthMath'
@@ -69,6 +70,8 @@ export function sortTasks(tasks) {
 
 export function TaskRow({ task, onEdit, compact = false }) {
   const { toggleTask, deleteTask } = useDashboardToday()
+  const { goals } = useGrowth()
+  const project = task.projectId ? goals.find((g) => g.id === task.projectId) : null
   const due = dueMeta(task)
   const priority = PRIORITY_META[task.priority] || PRIORITY_META.normal
 
@@ -107,6 +110,11 @@ export function TaskRow({ task, onEdit, compact = false }) {
             {task.title}
           </p>
         </div>
+        {project && !compact && (
+          <Link href={`/dashboard/growth/projects/${project.id}`} className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold hover:underline" style={{ color: 'var(--accent)' }}>
+            <FolderKanban className="h-3 w-3" /> {project.title}
+          </Link>
+        )}
 
         <p
           className="mt-0.5 text-[10px] font-medium"
@@ -186,8 +194,11 @@ export function useAddTaskToPlan() {
 }
 
 /** Create/edit sheet. Pass `task` to edit, omit it to create. */
-export function TaskFormSheet({ open, onClose, task, defaultDate }) {
+export function TaskFormSheet({ open, onClose, task, defaultDate, defaultProjectId }) {
   const { addTask, updateTask, deleteTask } = useDashboardToday()
+  const { goals } = useGrowth()
+  const projects = useMemo(() => goals.filter((g) => g.status !== 'done'), [goals])
+  const [projectId, setProjectId] = useState('')
   const addToPlan = useAddTaskToPlan()
   const [planWhen, setPlanWhen] = useState('none')
   const editing = !!task
@@ -210,13 +221,14 @@ export function TaskFormSheet({ open, onClose, task, defaultDate }) {
     setPriority(task?.priority || 'normal')
     setNotes(task?.notes || '')
     setLink(task?.link || '')
+    setProjectId(task?.projectId || defaultProjectId || '')
     setPlanWhen('none')
     setError('')
-  }, [open, task, defaultDate])
+  }, [open, task, defaultDate, defaultProjectId])
 
   const submit = (e) => {
     e.preventDefault()
-    const payload = { title, dueDate, time, priority, notes, link }
+    const payload = { title, dueDate, time, priority, notes, link, projectId: projectId || null }
     const res = editing ? updateTask(task.id, payload) : addTask(payload)
     if (!res.ok) {
       setError(res.error || 'Could not save.')
@@ -303,6 +315,15 @@ export function TaskFormSheet({ open, onClose, task, defaultDate }) {
             <option value="tomorrow">Top 3 — tomorrow</option>
           </Select>
         </Field>
+
+        {projects.length > 0 && (
+          <Field label="Project" hint="Counts towards that project's progress">
+            <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">No project</option>
+              {projects.map((g) => <option key={g.id} value={g.id}>{g.parentGoalId ? '— ' : ''}{g.title}</option>)}
+            </Select>
+          </Field>
+        )}
 
         <Field label="Notes">
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />

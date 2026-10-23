@@ -9,6 +9,7 @@ import {
   ListChecks,
   Moon,
   Plus,
+  ScanLine,
   Sparkles,
   TrendingDown,
   TrendingUp,
@@ -17,17 +18,20 @@ import {
 import { useFinance } from '../../context/FinanceContext'
 import { formatCurrency } from '../../utils/formatters'
 import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
+import CaptureSheet from '../ai/CaptureSheet'
+import { useToast } from '../../context/ToastContext'
 
 const TABS = [
   { href: '/dashboard', label: 'Home', Icon: LayoutDashboard },
   { href: '/dashboard/tasks', label: 'Tasks', Icon: ListChecks },
-  { href: '/dashboard/ledger', label: 'Money', Icon: Wallet },
+  { href: '/dashboard/money', label: 'Money', Icon: Wallet },
   { href: '/dashboard/growth', label: 'Growth', Icon: Sparkles },
   { href: '/dashboard/plan', label: 'Plan', Icon: Moon },
 ]
 
 function TransactionForm({ type, onClose }) {
-  const { incomeCategories, expenseCategories, accounts, addTransaction, currency, defaultEntryDate } = useFinance()
+  const { incomeCategories, expenseCategories, accounts, addTransaction, deleteTransaction, currency, defaultEntryDate } = useFinance()
+  const toast = useToast()
   const categories = type === 'income' ? incomeCategories : expenseCategories
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState(categories[0] || 'Other')
@@ -40,7 +44,6 @@ function TransactionForm({ type, onClose }) {
     return accounts.some((a) => a.id === last) ? last : (accounts.find((a) => a.kind !== 'credit')?.id || accounts[0]?.id || '')
   })
   const [error, setError] = useState('')
-  const [toast, setToast] = useState('')
 
   const accent = type === 'income' ? '#16a34a' : '#dc2626'
 
@@ -53,8 +56,8 @@ function TransactionForm({ type, onClose }) {
       return
     }
     try { localStorage.setItem('livio_quickadd_account', accountId) } catch { /* private mode */ }
-    setToast(`${formatCurrency(Number(amount), currency)} · ${category}`)
-    setTimeout(onClose, 1200)
+    toast.show(`Added ${formatCurrency(Number(amount), currency)} · ${category}`, { actionLabel: 'Undo', onAction: () => deleteTransaction(r.tx.id) })
+    onClose()
   }
 
   return (
@@ -103,15 +106,7 @@ function TransactionForm({ type, onClose }) {
           {error}
         </p>
       )}
-      {toast ? (
-        <div
-          className="rounded-2xl px-4 py-3 text-center text-sm font-bold text-white"
-          style={{ background: accent }}
-          role="status"
-        >
-          {type === 'income' ? 'Income' : 'Expense'} added — {toast}
-        </div>
-      ) : (
+      {(
         <Button
           type="submit"
           size="lg"
@@ -127,9 +122,10 @@ function TransactionForm({ type, onClose }) {
 }
 
 const ACTIONS = [
+  { id: 'ai', label: 'Scan / speak', Icon: ScanLine },
   { id: 'income', label: 'Income', Icon: TrendingUp },
   { id: 'expense', label: 'Expense', Icon: TrendingDown },
-  { id: 'transfer', label: 'Transfer', Icon: ArrowLeftRight, navigate: '/dashboard/accounts' },
+  { id: 'transfer', label: 'Transfer', Icon: ArrowLeftRight, navigate: '/dashboard/accounts?transfer=1' },
 ]
 
 export default function MobileTabBar() {
@@ -166,8 +162,15 @@ export default function MobileTabBar() {
     else setModal(action.id)
   }
 
-  const isActive = (href) =>
-    href === '/dashboard' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+  // A tab stays lit across its section, so you always know where you are.
+  const SECTIONS = {
+    '/dashboard/money': ['/dashboard/money', '/dashboard/ledger', '/dashboard/accounts', '/dashboard/cards', '/dashboard/budget', '/dashboard/loans', '/dashboard/recurring', '/dashboard/forecast', '/dashboard/reports'],
+    '/dashboard/growth': ['/dashboard/growth', '/dashboard/habits', '/dashboard/goals'],
+  }
+  const isActive = (href) => {
+    if (href === '/dashboard') return pathname === href
+    return (SECTIONS[href] || [href]).some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  }
 
   return (
     <>
@@ -177,6 +180,7 @@ export default function MobileTabBar() {
       <Sheet open={modal === 'expense'} onClose={() => setModal(null)} title="Add expense">
         <TransactionForm type="expense" onClose={() => setModal(null)} />
       </Sheet>
+      {modal === 'ai' && <CaptureSheet open onClose={() => setModal(null)} />}
 
       {/* Action-menu backdrop */}
       {open && (

@@ -4,6 +4,8 @@ import { useState, useMemo, useEffect } from 'react'
 import { X, ChevronDown, TrendingUp, TrendingDown, CreditCard, Wallet } from 'lucide-react'
 import { TRANSACTION_TYPES } from '../../utils/constants'
 import { useFinance } from '../../context/FinanceContext'
+import { useToast } from '../../context/ToastContext'
+import { formatCurrency } from '../../utils/formatters'
 
 function QuickAddModal({ isOpen, onClose }) {
   const [selectedType, setSelectedType] = useState(TRANSACTION_TYPES.EXPENSE)
@@ -16,7 +18,8 @@ function QuickAddModal({ isOpen, onClose }) {
   const [accountId, setAccountId] = useState('')
   const [error, setError] = useState('')
 
-  const { expenseCategories, incomeCategories, addTransaction, defaultEntryDate, accounts, viewBalances } = useFinance()
+  const { expenseCategories, incomeCategories, addTransaction, deleteTransaction, defaultEntryDate, accounts, viewBalances, currency } = useFinance()
+  const toast = useToast()
   // Start on the account used last time — most entries come from the same wallet.
   useEffect(() => {
     if (!isOpen) return
@@ -49,6 +52,7 @@ function QuickAddModal({ isOpen, onClose }) {
     const result = addTransaction({ type: selectedType, amount, category, description, date, accountId })
     if (!result.ok) { setError(result.error || 'Could not add.'); return }
     try { localStorage.setItem('livio_quickadd_account', accountId) } catch { /* private mode */ }
+    toast.show(`Added ${formatCurrency(Number(amount), currency)} · ${category}`, { actionLabel: 'Undo', onAction: () => deleteTransaction(result.tx.id) })
     setAmount(''); setCategory(''); setDescription('')
     setDate(defaultEntryDate)
     onClose()

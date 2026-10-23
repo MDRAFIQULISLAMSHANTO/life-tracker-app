@@ -56,7 +56,11 @@ function overBudget(uid) {
   }
   list.push(now)
   hits.set(uid, list)
-  if (hits.size > 2000) hits.clear()
+  // Bound memory by dropping users with no hits left in the day window —
+  // never everyone, or a burst of fresh sign-ins would reset every budget.
+  if (hits.size > 2000) {
+    for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOWS[1].ms)) hits.delete(k)
+  }
   return null
 }
 
@@ -116,12 +120,18 @@ export async function gemini(key, { system, contents, json = false, maxTokens = 
 export const ACTION_KINDS = ['expense', 'income', 'card_payment', 'transfer', 'card_statement']
 
 /** The instruction both chat and capture use to turn words or a photo into records. */
+/** Client-supplied lists are untrusted: cap their count and each entry's length. */
+const capList = (list, n = 40, len = 40) => (Array.isArray(list) ? list.slice(0, n).map((x) => String(x ?? '').slice(0, len)) : [])
+
 export function actionsPrompt(ctx = {}) {
-  const accounts = (ctx.accounts || []).map((a) => `${a.name}${a.kind === 'credit' ? ' (credit card)' : ''}`).join(', ') || 'Cash, Bank'
-  return `Today is ${ctx.today || 'unknown'}. Currency: ${ctx.currency || 'BDT'}.
+  const accounts = (Array.isArray(ctx.accounts) ? ctx.accounts.slice(0, 30) : [])
+    .map((a) => `${String(a?.name ?? '').slice(0, 40)}${a?.kind === 'credit' ? ' (credit card)' : ''}`).join(', ') || 'Cash, Bank'
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(ctx.today || '')) ? ctx.today : 'unknown'
+  const currency = String(ctx.currency || 'BDT').slice(0, 4)
+  return `Today is ${today}. Currency: ${currency}.
 The user's accounts: ${accounts}.
-Expense categories: ${(ctx.expenseCategories || []).join(', ')}.
-Income categories: ${(ctx.incomeCategories || []).join(', ')}.
+Expense categories: ${capList(ctx.expenseCategories).join(', ')}.
+Income categories: ${capList(ctx.incomeCategories).join(', ')}.
 
 When the user records money (in any language, including Bangla), or the image is a receipt, invoice, bank SMS or card statement, produce "actions". Each action is one of:
 - {"kind":"expense"|"income","amount":number,"date":"YYYY-MM-DD","category":one of the categories above,"description":short text,"account":account name or null}
@@ -139,9 +149,9 @@ const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : nu
 const str = (v, n = 80) => (v == null ? null : String(v).trim().slice(0, n) || null)
 
 /** Keep only well-formed actions; the model's output is untrusted input. */
-export function sanitizeActions(list, today) {
+export function sanitizeActions(list, today, max = 10) {
   if (!Array.isArray(list)) return []
-  return list.slice(0, 10).map((a) => {
+  return list.slice(0, max).map((a) => {
     const kind = ACTION_KINDS.includes(a?.kind) ? a.kind : null
     if (!kind) return null
     if (kind === 'card_statement') {

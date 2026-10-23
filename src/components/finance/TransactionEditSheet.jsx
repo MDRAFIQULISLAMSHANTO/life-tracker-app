@@ -12,17 +12,20 @@
 import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useFinance } from '../../context/FinanceContext'
+import { useToast } from '../../context/ToastContext'
 import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
 
 export default function TransactionEditSheet({ open, tx, onClose }) {
   const {
     updateTransaction,
     deleteTransaction,
+    restoreTransactions,
     accounts,
     expenseCategories,
     incomeCategories,
     otherCategories,
   } = useFinance()
+  const toast = useToast()
 
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('')
@@ -75,9 +78,9 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
   }
 
   const remove = () => {
-    if (!window.confirm('Delete this entry?')) return
-    deleteTransaction(tx.id)
+    const res = deleteTransaction(tx.id)
     onClose()
+    if (res?.removed?.length) toast.show('Entry deleted', { actionLabel: 'Undo', onAction: () => restoreTransactions(res.removed) })
   }
 
   return (

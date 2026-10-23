@@ -85,6 +85,15 @@ function Accounts() {
 
   const [active, setActive] = useState(() => params.get('acc') || accounts[0]?.id || '')
   // Accounts load after mount; follow the link's account, or fall back to the first.
+  // "Transfer" from the + menu lands here with the form already open.
+  const wantTransfer = params.get('transfer') === '1'
+  useEffect(() => {
+    if (!wantTransfer || accounts.length < 2) return
+    setFromId(accounts[0].id)
+    setToId(accounts[1].id)
+    setTransferOpen(true)
+    router.replace('/dashboard/accounts', { scroll: false })
+  }, [wantTransfer, accounts.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const accParam = params.get('acc')
   useEffect(() => {
     if (accParam && accounts.some((a) => a.id === accParam)) setActive(accParam)

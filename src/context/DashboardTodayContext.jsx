@@ -44,6 +44,8 @@ function migrateTask(r, fallbackDate) {
     priority: TASK_PRIORITIES.includes(r.priority) ? r.priority : 'normal',
     notes: r.notes || '',
     link: r.link || '',
+    // The growth project (a top-level goal) this task belongs to, if any.
+    projectId: r.projectId || null,
     completed: !!r.completed,
     createdAt: r.createdAt || null,
   }
@@ -274,6 +276,7 @@ export function DashboardTodayProvider({ children }) {
       priority: TASK_PRIORITIES.includes(payload?.priority) ? payload.priority : 'normal',
       notes: String(payload?.notes || '').trim(),
       link: String(payload?.link || '').trim(),
+      projectId: payload?.projectId || null,
       completed: false,
       createdAt: new Date().toISOString(),
     }
@@ -296,6 +299,7 @@ export function DashboardTodayProvider({ children }) {
         if (patch?.dueDate !== undefined) next.dueDate = String(patch.dueDate).slice(0, 10)
         if (patch?.time !== undefined) next.time = String(patch.time).trim()
         if (patch?.notes !== undefined) next.notes = String(patch.notes).trim()
+        if (patch?.projectId !== undefined) next.projectId = patch.projectId || null
         if (patch?.link !== undefined) next.link = String(patch.link).trim()
         if (patch?.completed !== undefined) next.completed = !!patch.completed
         if (patch?.priority !== undefined && TASK_PRIORITIES.includes(patch.priority)) {

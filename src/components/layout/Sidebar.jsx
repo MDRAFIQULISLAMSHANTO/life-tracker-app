@@ -23,6 +23,7 @@ import {
   Repeat2,
   ArrowLeftRight,
   CalendarRange,
+  LayoutGrid,
 } from 'lucide-react'
 
 const navGroups = [
@@ -36,6 +37,7 @@ const navGroups = [
   {
     label: 'Money',
     items: [
+      { icon: LayoutGrid, label: 'Overview', path: '/dashboard/money' },
       { icon: Wallet, label: 'Accounts', path: '/dashboard/accounts' },
       { icon: ArrowLeftRight, label: 'Ledger', path: '/dashboard/ledger' },
       { icon: Landmark, label: 'Loans', path: '/dashboard/loans' },

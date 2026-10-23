@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Copy, Download, FileSpreadsheet, Link2, RotateCcw, Sheet as SheetIcon, Upload } from 'lucide-react'
 import { useFinance } from '../../context/FinanceContext'
 import { formatCurrency } from '../../utils/formatters'
@@ -28,7 +28,7 @@ const STATUS = {
  * Nothing is written until the preview is confirmed; every import is tagged
  * so it can be undone in one tap.
  */
-export default function ImportSheet({ open, onClose, defaultAccountId }) {
+export default function ImportSheet({ open, onClose, defaultAccountId, initialFile }) {
   const { accounts, transactions, expenseCategories, incomeCategories, currency, importTransactionsFromRows, undoImport } = useFinance()
   const fileRef = useRef(null)
 
@@ -131,6 +131,14 @@ export default function ImportSheet({ open, onClose, defaultAccountId }) {
     setOrigin(`${bookTitle || 'Google Sheet'} › ${title}`)
     writeLast({ url: sheetUrl, tab: title })
   }
+
+  // A file handed over (e.g. attached in the AI chat) opens straight into its preview.
+  const handedRef = useRef(null)
+  useEffect(() => {
+    if (!initialFile || handedRef.current === initialFile) return
+    handedRef.current = initialFile
+    onFile({ target: { files: [initialFile], value: '' } })
+  }, [initialFile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const doImport = () => {
     const importId = `imp_${Date.now()}`

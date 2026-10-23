@@ -56,6 +56,18 @@ export async function photoToPayload(file, maxSide = 1280, quality = 0.72) {
   }
 }
 
+/** A PDF goes up as-is (the model reads its pages); capped so the request stays under the body limit. */
+export async function fileToPayload(file, maxBytes = 2_200_000) {
+  if (file.size > maxBytes) throw new Error(`That file is ${(file.size / 1e6).toFixed(1)} MB — the limit is 2 MB. Export one month only, or photograph the page.`)
+  const data = await new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1])
+    r.onerror = () => reject(new Error('Could not read that file.'))
+    r.readAsDataURL(file)
+  })
+  return { mimeType: file.type || 'application/pdf', data, name: file.name }
+}
+
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9ঀ-৿]+/g, ' ').trim()
 
 /** Best account for a name the model returned. Exact, then contains, then word overlap. */

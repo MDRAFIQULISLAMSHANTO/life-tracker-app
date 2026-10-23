@@ -16,6 +16,7 @@ import { formatCurrency } from '../../utils/formatters'
 import { useFinance, countsAsCashflow } from '../../context/FinanceContext'
 import { usePrivacy } from '../../context/PrivacyContext'
 import WalletCard from '../../components/dashboard/WalletCard'
+import LifeProgress from '../../components/dashboard/LifeProgress'
 import { useTheme } from '../../context/ThemeContext'
 import { CATEGORICAL, chartMode, moneyColors } from '../../lib/chartColors'
 import { ledgerHref } from '../../lib/links'
@@ -243,6 +244,8 @@ export default function DashboardPage() {
             spark={sparks.savings} sparkColor={palette[3]} href="/dashboard/forecast" />
         </div>
       </div>
+
+      <LifeProgress savingsRate={savingsRate} monthName={monthName} />
 
       {/* Row 2 — Reminders / Events / Notes */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">

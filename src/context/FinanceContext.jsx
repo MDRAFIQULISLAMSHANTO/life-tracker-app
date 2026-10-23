@@ -1329,8 +1329,13 @@ export function FinanceProvider({ children }) {
       return { ok: true }
     }
 
-    /** A transfer leg takes its other leg with it, so balances never go lopsided. */
+    /**
+     * A transfer leg takes its other leg with it, so balances never go lopsided.
+     * Returns what was removed, so the caller can offer Undo.
+     */
     const deleteTransaction = (id) => {
+      const target = state.transactions.find((t) => t.id === id)
+      const removed = target ? state.transactions.filter((t) => t.id === id || (target.transferId && t.transferId === target.transferId)) : []
       setState((prev) => {
         const target = prev.transactions.find((t) => t.id === id)
         const pair = target?.transferId
@@ -1339,7 +1344,7 @@ export function FinanceProvider({ children }) {
           transactions: prev.transactions.filter((t) => t.id !== id && (!pair || t.transferId !== pair)),
         }
       })
-      return { ok: true }
+      return { ok: true, removed }
     }
 
     /**
@@ -1393,6 +1398,16 @@ export function FinanceProvider({ children }) {
     }
 
     /** `autoPay` undefined keeps the loan's current plan; null removes it. */
+    /** Put back entries removed by delete (Undo). Skips any that already exist. */
+    const restoreTransactions = (list) => {
+      if (!Array.isArray(list) || !list.length) return { ok: false }
+      setState((prev) => {
+        const have = new Set(prev.transactions.map((t) => t.id))
+        return { ...prev, transactions: [...list.filter((t) => !have.has(t.id)), ...prev.transactions] }
+      })
+      return { ok: true }
+    }
+
     /** Take back everything one import added — for a wrong file or mapping. */
     const undoImport = (importId) => {
       if (!importId) return { ok: false }
@@ -1688,6 +1703,7 @@ export function FinanceProvider({ children }) {
       addTransaction,
       updateTransaction,
       deleteTransaction,
+      restoreTransactions,
       recurring: state.recurring,
       pendingRecurring,
       autoRecurringDue,
