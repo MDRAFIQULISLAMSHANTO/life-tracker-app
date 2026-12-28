@@ -14,6 +14,7 @@ import { TaskFormSheet, dueMeta, sortTasks } from '../../../../components/dashbo
 import { Badge, Button, Card, EmptyState, Input, StatTile } from '../../../../components/ui'
 import InvoiceList from '../../../../components/work/InvoiceList'
 import { TEAM_ID } from '../../../../modules/project/fields'
+import ProjectCash from '../../../../modules/money/ProjectCash'
 import TeamProjectPage from '../../../../modules/project/TeamProjectPage'
 import { InvoiceFormSheet, ProjectFormSheet } from '../../../../components/work/WorkForms'
 
@@ -146,6 +147,8 @@ function OwnProject({ id }) {
         </div>
         {own.length ? <InvoiceList invoices={own} /> : <p className="text-sm" style={{ color: 'var(--text-2)' }}>No invoices yet. A new one starts with this project’s client and whatever part of the price you haven’t billed.</p>}
       </Card>
+
+      <ProjectCash projectId={id} />
 
       {sheet === 'edit' && <ProjectFormSheet project={project} onClose={() => setSheet(null)} />}
       {sheet === 'invoice' && <InvoiceFormSheet project={project} onClose={() => setSheet(null)} onSaved={(i) => router.push(`/dashboard/invoices/${i.id}`)} />}

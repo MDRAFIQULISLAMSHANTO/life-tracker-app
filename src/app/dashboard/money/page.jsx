@@ -11,9 +11,10 @@ import { accountHref } from '../../../lib/links'
 import { formatSums } from '../../../lib/invoice'
 import { useFinancePosition } from '../../../hooks/useFinancePosition'
 import { useWorkSummary } from '../../../hooks/useWorkSummary'
+import MoneyByProject from '../../../modules/money/MoneyByProject'
 import Attention from '../../../components/dashboard/Attention'
 import FinanceOverview from '../../../components/finance/FinanceOverview'
-import { PageHeader } from '../../../components/ui'
+import { Card, PageHeader } from '../../../components/ui'
 
 function AppTile({ href, icon: Icon, label, stat, hint, tone }) {
   return (
@@ -61,7 +62,7 @@ export default function AccountingDashboard() {
         ))}
       </div>
 
-      <Attention items={[...attention, ...work.attention.filter((i) => i.id === 'invoices')]} />
+      <Attention items={[...attention, ...work.attention.filter((i) => ['invoices', 'pay'].includes(i.id))]} />
 
       <FinanceOverview>
       {/* Accounts */}
@@ -87,6 +88,14 @@ export default function AccountingDashboard() {
           })}
         </div>
       </section>
+
+      <Card as="section" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold" style={{ color: 'var(--text-1)' }}>Money by project</h2>
+          <Link href="/dashboard/work" className="inline-flex min-h-[40px] items-center text-sm font-bold" style={{ color: 'var(--accent)' }}>Projects</Link>
+        </div>
+        <MoneyByProject />
+      </Card>
 
       {/* Apps */}
       <section>

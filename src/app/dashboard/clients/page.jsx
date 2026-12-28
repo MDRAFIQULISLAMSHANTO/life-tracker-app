@@ -9,13 +9,15 @@ import { clientName, useWork } from '../../../context/WorkContext'
 import { todayKey } from '../../../lib/growthMath'
 import { formatSums, invoiceStatus, invoiceTotals } from '../../../lib/invoice'
 import { Button, Card, EmptyState, PageHeader } from '../../../components/ui'
+import { useMoneyProjects } from '../../../modules/money/useMoneyProjects'
 import { ClientFormSheet } from '../../../components/work/WorkForms'
 
 export default function ClientsPage() {
   const { user, loading } = useAuth()
   const { currency } = useFinance()
   const { mask } = usePrivacy()
-  const { clients, projects, invoices } = useWork()
+  const { clients, invoices } = useWork()
+  const projects = useMoneyProjects()
   const [editing, setEditing] = useState(null)
   const today = todayKey()
   if (loading || !user) return null

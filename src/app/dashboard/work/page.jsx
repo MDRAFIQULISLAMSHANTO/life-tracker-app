@@ -12,6 +12,7 @@ import { formatInvoiceDate, formatSums, sumByCurrency } from '../../../lib/invoi
 import Attention from '../../../components/dashboard/Attention'
 import LinkStat from '../../../components/dashboard/LinkStat'
 import InvoiceList from '../../../components/work/InvoiceList'
+import MoneyByProject from '../../../modules/money/MoneyByProject'
 import TeamProjectCard from '../../../modules/project/TeamProjectCards'
 import MyWork from '../../../modules/tasks/MyWork'
 import { useTeamProjects } from '../../../modules/project/TeamProjectsContext'
@@ -127,6 +128,10 @@ export default function ProjectDashboard() {
               <span className="shrink-0 text-sm font-bold tabular-nums" style={{ color: 'var(--text-1)' }}>owes {mask(formatSums(d.due, currency))}</span>
             </Link>
           ))}
+        </Panel>
+
+        <Panel title="Money by project" link={['Accounting', '/dashboard/money']}>
+          <MoneyByProject />
         </Panel>
       </div>
 

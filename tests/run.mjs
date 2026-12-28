@@ -19,6 +19,6 @@ for (let i = 0; i < 60 && !up; i++) {
   up = await fetch('http://127.0.0.1:3100/robots.txt').then((r) => r.ok, () => false)
   if (!up) await new Promise((r) => setTimeout(r, 500))
 }
-const tests = up ? spawnSync(process.execPath, ['--test', 'tests/permissions.test.mjs', 'tests/alerts.test.mjs', 'tests/tasks.test.mjs', 'tests/rules.test.mjs', 'tests/api.test.mjs', 'tests/tasks-api.test.mjs', 'tests/files-questions-api.test.mjs'], { env, stdio: 'inherit' }).status : 1
+const tests = up ? spawnSync(process.execPath, ['--test', 'tests/permissions.test.mjs', 'tests/alerts.test.mjs', 'tests/tasks.test.mjs', 'tests/rules.test.mjs', 'tests/api.test.mjs', 'tests/tasks-api.test.mjs', 'tests/files-questions-api.test.mjs', 'tests/money.test.mjs'], { env, stdio: 'inherit' }).status : 1
 server.kill()
 process.exit(tests ?? 1)

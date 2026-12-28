@@ -10,6 +10,7 @@ import { formatInvoiceDate } from '../../lib/invoice'
 import { Badge, Button, Card, CardSkeleton, EmptyState, ProgressBar, SegmentedControl } from '../../components/ui'
 import LinkStat from '../../components/dashboard/LinkStat'
 import FilesTab from '../files/FilesTab'
+import MoneyTab from '../money/MoneyTab'
 import HistoryTab from '../history/HistoryTab'
 import PeopleTab from '../people/PeopleTab'
 import { ROLES, can } from '../people/permissions'
@@ -35,7 +36,7 @@ export default function TeamProjectPage({ id }) {
   }
 
   const asOwner = isSuper || me?.role === 'owner'
-  const tabs = [{ value: 'overview', label: 'Overview' }, ...(isSuper || can(me, 'tasks') ? [{ value: 'tasks', label: 'Tasks' }] : []), ...(isSuper || can(me, 'questions') ? [{ value: 'questions', label: `Questions${project.openQuestions ? ` ${project.openQuestions}` : ''}` }] : []), ...(isSuper || can(me, 'files') ? [{ value: 'files', label: 'Files' }] : []), ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
+  const tabs = [{ value: 'overview', label: 'Overview' }, ...(isSuper || can(me, 'tasks') ? [{ value: 'tasks', label: 'Tasks' }] : []), ...(isSuper || can(me, 'questions') ? [{ value: 'questions', label: `Questions${project.openQuestions ? ` ${project.openQuestions}` : ''}` }] : []), ...(isSuper || can(me, 'files') ? [{ value: 'files', label: 'Files' }] : []), ...(isSuper || can(me, 'payouts') ? [{ value: 'money', label: 'Money' }] : []), ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
   const tab = tabs.some((t) => t.value === wanted) ? wanted : 'overview'
   const status = TEAM_STATUS[project.status]
   const late = project.status !== 'done' && project.dueDate && project.dueDate < todayKey()
@@ -110,6 +111,7 @@ export default function TeamProjectPage({ id }) {
       {tab === 'tasks' && <TasksTab project={project} me={me} isSuper={isSuper} uid={uid} people={people} nameOf={nameOf} />}
       {tab === 'questions' && <QuestionsTab project={project} me={me} isSuper={isSuper} uid={uid} people={people} nameOf={nameOf} />}
       {tab === 'files' && <FilesTab project={project} me={me} isSuper={isSuper} uid={uid} nameOf={nameOf} />}
+      {tab === 'money' && <MoneyTab project={project} me={me} isSuper={isSuper} uid={uid} people={people} members={members} nameOf={nameOf} />}
       {tab === 'people' && <PeopleTab project={project} me={me} isSuper={isSuper} members={members} uid={uid} />}
       {tab === 'history' && <HistoryTab project={project} me={me} isSuper={isSuper} uid={uid} />}
       {editing && <TeamProjectForm project={project} onClose={() => setEditing(false)} />}

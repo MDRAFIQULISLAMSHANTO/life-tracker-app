@@ -12,7 +12,10 @@ import { formatCurrency } from '../../../utils/formatters'
 import TransactionEditSheet from '../../../components/finance/TransactionEditSheet'
 import ImportSheet from '../../../components/finance/ImportSheet'
 import CaptureSheet from '../../../components/ai/CaptureSheet'
+import { TEAM_ID } from '../../../modules/project/fields'
 import { accountHref } from '../../../lib/links'
+import ProjectSelect from '../../../modules/money/ProjectSelect'
+import { useAllProjects } from '../../../modules/money/useMoneyProjects'
 import { Button, Card, Field, Input, PageHeader, SegmentedControl, Select, StatTile } from '../../../components/ui'
 
 const labelCls = 'block text-xs font-bold mb-1.5 uppercase tracking-wide'
@@ -67,6 +70,9 @@ function Ledger() {
   const [search, setSearch] = useState(() => params.get('q') || '')
   const [categoryFilter, setCategoryFilter] = useState(() => params.get('category') || '')
   const [accountFilter, setAccountFilter] = useState(() => params.get('account') || '')
+  const [projectFilter, setProjectFilter] = useState(() => params.get('project') || '')
+  const projects = useAllProjects()
+  const projectName = (id) => projects.find((p) => p.id === id)?.name || ''
   const [editing, setEditing] = useState(null)
   const [importOpen, setImportOpen] = useState(false)
   const [captureOpen, setCaptureOpen] = useState(false)
@@ -82,7 +88,7 @@ function Ledger() {
   useEffect(() => { setDate(defaultEntryDate) }, [defaultEntryDate])
 
   const clearFilters = () => {
-    setDirection('all'); setCategoryFilter(''); setAccountFilter(''); setSearch('')
+    setDirection('all'); setCategoryFilter(''); setAccountFilter(''); setProjectFilter(''); setSearch('')
     router.replace('/dashboard/ledger')
   }
   const accountName = (id) => accounts.find((a) => a.id === id)?.name || ''
@@ -93,6 +99,7 @@ function Ledger() {
   const [description, setDescription] = useState('')
   const [date, setDate] = useState('')
   const [accountId, setAccountId] = useState('')
+  const [projectId, setProjectId] = useState('')
   const [submitError, setSubmitError] = useState('')
 
   const formCategories =
@@ -105,6 +112,7 @@ function Ledger() {
       .filter((t) => (direction === 'all' ? true : t.type === direction))
       .filter((t) => (!categoryFilter || t.category === categoryFilter))
       .filter((t) => (!accountFilter || t.accountId === accountFilter))
+      .filter((t) => (!projectFilter || t.projectId === projectFilter))
       // Searching only within one month is what made "what did I spend on food
       // this year" unanswerable, so any query widens the scope automatically.
       .filter((t) => (scope === 'all' || q ? true : String(t.date || '').slice(0, 7) === ledgerMonthKey))
@@ -113,11 +121,12 @@ function Ledger() {
         return (
           String(t.description || '').toLowerCase().includes(q) ||
           String(t.category || '').toLowerCase().includes(q) ||
+          (t.projectId && (projects.find((p) => p.id === t.projectId)?.name || '').toLowerCase().includes(q)) ||
           String(t.amount || '').includes(q)
         )
       })
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-  }, [transactions, direction, scope, search, ledgerMonthKey, categoryFilter, accountFilter])
+  }, [transactions, direction, scope, search, ledgerMonthKey, categoryFilter, accountFilter, projectFilter, projects])
 
   const totals = useMemo(() => {
     // Transfers stay listed but don't count as earning or spending.
@@ -130,7 +139,7 @@ function Ledger() {
   const submit = (e) => {
     e.preventDefault()
     setSubmitError('')
-    const res = addTransaction({ type, amount, category, description, date, accountId })
+    const res = addTransaction({ type, amount, category, description, date, accountId, projectId })
     if (!res.ok) {
       setSubmitError(res.error || 'Failed to add.')
       return
@@ -215,6 +224,8 @@ function Ledger() {
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" />
           </div>
 
+          <div className="md:col-span-2"><ProjectSelect value={projectId} onChange={setProjectId} /></div>
+
           {submitError && (
             <p className="text-sm font-semibold md:col-span-2" style={{ color: 'var(--danger)' }}>{submitError}</p>
           )}
@@ -251,6 +262,12 @@ function Ledger() {
             <option value="">All accounts</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </Select>
+          {projects.length > 0 && (
+            <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} aria-label="Project" style={{ minHeight: 36, fontSize: 13 }}>
+              <option value="">All projects</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          )}
         </div>
         <SegmentedControl
           size="sm"
@@ -273,12 +290,13 @@ function Ledger() {
         />
       </div>
 
-      {(categoryFilter || accountFilter || direction !== 'all' || searching) && (
+      {(categoryFilter || accountFilter || projectFilter || direction !== 'all' || searching) && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>Filtered:</span>
           {direction !== 'all' && <FilterChip label={direction === 'income' ? 'Money in' : 'Money out'} onClear={() => setDirection('all')} />}
           {categoryFilter && <FilterChip label={categoryFilter} onClear={() => setCategoryFilter('')} />}
           {accountFilter && <FilterChip label={accountName(accountFilter) || 'Account'} onClear={() => setAccountFilter('')} />}
+          {projectFilter && <FilterChip label={projectName(projectFilter) || 'Project'} onClear={() => setProjectFilter('')} />}
           {searching && <FilterChip label={`“${search.trim()}”`} onClear={() => setSearch('')} />}
           <button type="button" onClick={clearFilters} className="text-xs font-bold underline" style={{ color: 'var(--accent)' }}>Clear all</button>
         </div>
@@ -313,6 +331,9 @@ function Ledger() {
                           className="block text-[11px] hover:underline" style={{ color: 'var(--text-3)' }}>
                           {accountName(t.accountId)}
                         </Link>
+                      )}
+                      {projectName(t.projectId) && (
+                        <Link href={`/dashboard/projects/${t.projectId}${TEAM_ID.test(t.projectId) ? '?tab=money' : ''}`} onClick={(e) => e.stopPropagation()} className="block text-[11px] font-semibold hover:underline" style={{ color: 'var(--accent)' }}>{projectName(t.projectId)}</Link>
                       )}
                     </td>
                     <td className="max-w-[220px] truncate px-4 py-3" style={{ color: 'var(--text-2)' }}>

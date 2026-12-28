@@ -1,11 +1,12 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Plus, Menu, Sun, Moon, Cloud, LayoutDashboard } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Eye, EyeOff, Menu, Sun, Moon, Cloud, LayoutDashboard } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useFinance } from '../../context/FinanceContext'
 import { getCurrencySymbol } from '../../utils/formatters'
 import { useQuickAdd } from '../../context/QuickAddContext'
+import { usePrivacy } from '../../context/PrivacyContext'
 import { useTheme } from '../../context/ThemeContext'
 import { moduleFor } from '../../lib/modules'
 import Bell from '../../modules/alerts/Bell'
@@ -19,6 +20,7 @@ function TopBar({ onMenuClick }) {
   const { currency, ledgerMonthKey, shiftLedgerMonth, setLedgerMonthKey, isCurrentMonth, today } = useFinance()
   const { openQuickAdd } = useQuickAdd()
   const { theme, toggleTheme } = useTheme()
+  const { revealed, toggleRevealed } = usePrivacy()
 
   const monthNames = [
     'January','February','March','April','May','June',
@@ -114,6 +116,16 @@ function TopBar({ onMenuClick }) {
             aria-label="Go to dashboard"
           >
             <LayoutDashboard className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleRevealed}
+            className="flex items-center justify-center w-9 h-9 rounded-xl"
+            style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-2)' }}
+            aria-label={revealed ? 'Hide amounts' : 'Show amounts'}
+          >
+            {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
 
           <Bell />

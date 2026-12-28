@@ -15,6 +15,7 @@ import { Badge, Button, Card, EmptyState } from '../../../../components/ui'
 import InvoiceDocument from '../../../../components/work/InvoiceDocument'
 import PrintButton from '../../../../components/work/PrintButton'
 import { SendSheet, useInvoiceShare } from '../../../../components/work/SendInvoice'
+import { useMoneyProjects } from '../../../../modules/money/useMoneyProjects'
 import { InvoiceFormSheet, PaymentSheet, ProfileFormSheet } from '../../../../components/work/WorkForms'
 
 /** A copy outside the app shell, whose scroll areas would cut a long invoice off at one page. */
@@ -28,8 +29,9 @@ export default function InvoicePage() {
   const { id } = useParams()
   const router = useRouter()
   const { user, loading } = useAuth()
-  const { invoices, projects, profile, hydrated, setInvoiceStatus, removePayment, deleteInvoice } = useWork()
+  const { invoices, profile, hydrated, setInvoiceStatus, removePayment, deleteInvoice } = useWork()
   const { transactions, deleteTransaction } = useFinance()
+  const projects = useMoneyProjects()
   const { show } = useToast()
   const [sheet, setSheet] = useState(null)
   const invoice = invoices.find((i) => i.id === id)
@@ -71,7 +73,7 @@ export default function InvoicePage() {
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-extrabold tracking-tight" style={{ color: 'var(--text-1)' }}>
             {invoice.number} <Badge color={INVOICE_STATUS[status].color}>{INVOICE_STATUS[status].label}</Badge>
           </h1>
-          {project && <Link href={`/dashboard/projects/${project.id}`} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}><FolderKanban className="h-3.5 w-3.5" /> {project.name}</Link>}
+          {project && <Link href={`/dashboard/projects/${project.id}${project.team ? '?tab=money' : ''}`} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}><FolderKanban className="h-3.5 w-3.5" /> {project.name}</Link>}
         </div>
         <div className="flex flex-wrap gap-2">
           {!cancelled && <Button onClick={() => setSheet(profile.name || profile.company ? 'send' : 'profile')}><Send className="h-4 w-4" /> Send</Button>}

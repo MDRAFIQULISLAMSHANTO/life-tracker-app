@@ -4,13 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ArrowLeftRight, Home, Plus, ScanLine, TrendingDown, TrendingUp } from 'lucide-react'
-import { useFinance } from '../../context/FinanceContext'
-import { formatCurrency } from '../../utils/formatters'
-import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
+import { Sheet } from '../ui'
+import TransactionForm from '../finance/TransactionForm'
 import CaptureSheet from '../ai/CaptureSheet'
 import { isActivePath, moduleFor, moduleItems } from '../../lib/modules'
 import { ICONS } from './moduleIcons'
-import { useToast } from '../../context/ToastContext'
 
 /** Home always comes first, so every module is at most two taps away. */
 function tabsFor(current) {
@@ -19,98 +17,6 @@ function tabsFor(current) {
   const home = { href: '/dashboard', label: 'Home', Icon: Home }
   if (current.id === 'main') return [home, ...tabs]
   return [home, { href: current.home, label: 'Dashboard', Icon: ICONS.dashboard }, ...tabs].slice(0, 5)
-}
-
-function TransactionForm({ type, onClose }) {
-  const { incomeCategories, expenseCategories, accounts, addTransaction, deleteTransaction, currency, defaultEntryDate } = useFinance()
-  const toast = useToast()
-  const categories = type === 'income' ? incomeCategories : expenseCategories
-  const [amount, setAmount] = useState('')
-  const [category, setCategory] = useState(categories[0] || 'Other')
-  const [description, setDescription] = useState('')
-  const [date, setDate] = useState(defaultEntryDate)
-  // Same remembered account as the desktop Quick Add.
-  const [accountId, setAccountId] = useState(() => {
-    let last = ''
-    try { last = localStorage.getItem('livio_quickadd_account') || '' } catch { /* private mode */ }
-    return accounts.some((a) => a.id === last) ? last : (accounts.find((a) => a.kind !== 'credit')?.id || accounts[0]?.id || '')
-  })
-  const [error, setError] = useState('')
-
-  const accent = type === 'income' ? '#16a34a' : '#dc2626'
-
-  const submit = (e) => {
-    e.preventDefault()
-    setError('')
-    const r = addTransaction({ type, amount, category, description, date, accountId })
-    if (!r.ok) {
-      setError(r.error || 'Failed')
-      return
-    }
-    try { localStorage.setItem('livio_quickadd_account', accountId) } catch { /* private mode */ }
-    toast.show(`Added ${formatCurrency(Number(amount), currency)} · ${category}`, { actionLabel: 'Undo', onAction: () => deleteTransaction(r.tx.id) })
-    onClose()
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Amount">
-          <Input
-            type="number"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            step="0.01"
-            min="0"
-            placeholder="0.00"
-            inputMode="decimal"
-            required
-            autoFocus
-          />
-        </Field>
-        <Field label="Category">
-          <Select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {(categories.length ? categories : ['Other']).map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Date">
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-        <Field label="Account">
-          <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}{a.kind === 'credit' ? ' (card)' : ''}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      <Field label="Note (optional)">
-        <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Add a note…" />
-      </Field>
-      {error && (
-        <p className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>
-          {error}
-        </p>
-      )}
-      {(
-        <Button
-          type="submit"
-          size="lg"
-          full
-          style={{ background: accent, boxShadow: `0 4px 16px ${accent}47`, color: '#fff' }}
-          className=""
-        >
-          Add {type === 'income' ? 'income' : 'expense'}
-        </Button>
-      )}
-    </form>
-  )
 }
 
 const ACTIONS = [

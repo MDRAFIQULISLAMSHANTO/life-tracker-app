@@ -1055,7 +1055,10 @@ export function FinanceProvider({ children }) {
       return { ok: true }
     }
 
-    const addTransaction = ({ type, amount, category, description, date, accountId }) => {
+    const addTransaction = ({ type, amount, category, description, date, accountId, projectId, id }) => {
+      // An entry with a fixed id (a project payment) is only ever added once.
+      const same = id && state.transactions.find((t) => t.id === id)
+      if (same) return { ok: true, tx: same }
       if (!type) return { ok: false, error: 'Transaction type is required.' }
       const num = Number(amount)
       if (!Number.isFinite(num) || num <= 0) return { ok: false, error: 'Amount must be > 0.' }
@@ -1070,15 +1073,16 @@ export function FinanceProvider({ children }) {
         }
       }
       const tx = {
-        id: safeId(),
+        id: id || safeId(),
         type,
         amount: Math.round(num * 100) / 100,
         category: String(category || '').trim() || 'Other',
         description: String(description || '').trim(),
         date: date ? String(date).slice(0, 10) : todayISODate(),
         accountId: chosenId,
+        ...(projectId ? { projectId } : {}),
       }
-      setState((prev) => ({ ...prev, transactions: [tx, ...prev.transactions] }))
+      setState((prev) => (prev.transactions.some((t) => t.id === tx.id) ? prev : { ...prev, transactions: [tx, ...prev.transactions] }))
       return { ok: true, tx }
     }
 
@@ -1169,6 +1173,7 @@ export function FinanceProvider({ children }) {
       if (description !== undefined) next.description = description
       if (date) next.date = date
       if (patch.accountId !== undefined) next.accountId = patch.accountId || existing.accountId
+      if (patch.projectId !== undefined) next.projectId = patch.projectId || null
 
       // An EMI purchase stays on its card, and its plan follows the new amount/date.
       const emi = existing.emiId ? state.cardEmis.find((e) => e.id === existing.emiId) : null

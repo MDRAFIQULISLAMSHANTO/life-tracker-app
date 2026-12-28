@@ -7,6 +7,7 @@ import { PROJECT_STATUS, clientName, useWork } from '../../context/WorkContext'
 import { addDays, todayKey } from '../../lib/growthMath'
 import { invoiceMoney, invoiceTotals, lineTotal } from '../../lib/invoice'
 import { CURRENCY_OPTIONS } from '../../utils/currencyOptions'
+import { useMoneyProjects } from '../../modules/money/useMoneyProjects'
 import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
 
 /*
@@ -14,16 +15,16 @@ import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
  * fields start from props and never show the previous record.
  */
 
-function useForm(initial) {
+export function useForm(initial) {
   const [form, setForm] = useState(initial)
   const [error, setError] = useState('')
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   return { form, setForm, set, error, setError }
 }
 
-const FormError = ({ children }) => (children ? <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>{children}</p> : null)
+export const FormError = ({ children }) => (children ? <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>{children}</p> : null)
 
-function CurrencySelect(props) {
+export function CurrencySelect(props) {
   return <Select {...props}>{CURRENCY_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
 }
 
@@ -64,7 +65,7 @@ export function ClientFormSheet({ client, onClose, onSaved }) {
 }
 
 /** Pick a client, or add one without losing the form you're in. */
-function ClientPicker({ value, onChange, id }) {
+export function ClientPicker({ value, onChange, id }) {
   const { clients } = useWork()
   const [adding, setAdding] = useState(false)
   return (
@@ -155,7 +156,8 @@ const newLine = (l = {}) => ({ id: `ln_${Date.now()}_${lineKey++}`, description:
 
 /** `project` pre-fills the client, currency and whatever part of the price isn't invoiced yet. */
 export function InvoiceFormSheet({ invoice, project, onClose, onSaved }) {
-  const { profile, projects, invoices, saveInvoice, suggestedNumber } = useWork()
+  const { profile, invoices, saveInvoice, suggestedNumber } = useWork()
+  const projects = useMoneyProjects()
   const { currency } = useFinance()
   const { form, setForm, set, error, setError } = useForm(() => {
     if (invoice) return { ...invoice, discount: invoice.discount || '', taxPct: invoice.taxPct || '' }
@@ -251,7 +253,7 @@ export function PaymentSheet({ invoice, onClose }) {
     if (form.post) {
       const res = addTransaction({
         type: 'income', amount: foreign ? form.received : form.amount, category: form.category, date: form.date, accountId: form.accountId,
-        description: `${invoice.number} · ${clientName(invoice.billTo)}`,
+        description: `${invoice.number} · ${clientName(invoice.billTo)}`, projectId: invoice.projectId,
       })
       if (!res.ok) return setError(foreign ? `Enter how much arrived in ${currency}.` : res.error)
       txId = res.tx.id

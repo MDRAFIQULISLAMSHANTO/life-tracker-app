@@ -7,7 +7,7 @@ import { db } from '../../lib/firebase'
 import { TEAM_ENABLED } from './fields'
 import { useLive } from './client'
 
-const EMPTY = { enabled: false, projects: [], trashed: [], myTasks: [], myQuestions: [], tasksFailed: false, isSuper: false, loading: false, error: null }
+const EMPTY = { enabled: false, projects: [], trashed: [], myTasks: [], myQuestions: [], myPay: [], tasksFailed: false, isSuper: false, loading: false, error: null }
 const Context = createContext(EMPTY)
 
 /**
@@ -38,6 +38,7 @@ export function usePerProject(uid, projects, name, make) {
 
 const myOpenTasks = (c, uid) => query(c, where('visibleTo', 'array-contains', uid), where('trashed', '==', false), where('open', '==', true))
 const myQuestions = (c, uid) => query(c, where('visibleTo', 'array-contains', uid), where('trashed', '==', false))
+const myPay = (c, uid) => query(c, where('toUid', '==', uid), where('trashed', '==', false))
 
 function LiveProvider({ uid, children }) {
   const superDoc = useLive(uid && `super:${uid}`, () => doc(db, 'superusers', uid))
@@ -48,11 +49,13 @@ function LiveProvider({ uid, children }) {
   const trash = useLive(uid && `trash:${uid}`, () => query(all, where('memberIds', 'array-contains', uid), where('ownerId', '==', uid), where('trashed', '==', true)))
   const my = usePerProject(uid, list.data || [], 'tasks', myOpenTasks)
   const asked = usePerProject(uid, list.data || [], 'questions', myQuestions)
+  const pay = usePerProject(uid, list.data || [], 'payouts', myPay)
   const value = useMemo(() => ({
+    myPay: pay.items,
     myTasks: my.items, tasksFailed: my.failed || asked.failed,
     myQuestions: asked.items.filter((q) => q.status === 'open' && q.answerFrom === uid),
-    enabled: true, isSuper, projects: list.data || [], trashed: trash.data || [], loading: list.loading, error: list.error,
-  }), [isSuper, list, trash, my, asked, uid])
+    enabled: true, isSuper, projects: list.data || [], trashed: trash.data || [], loading: superDoc.loading || list.loading, error: list.error,
+  }), [isSuper, superDoc.loading, list, trash, my, asked, pay, uid])
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 

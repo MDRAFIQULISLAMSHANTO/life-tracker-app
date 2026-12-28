@@ -4,6 +4,9 @@ import { useMemo } from 'react'
 import { useDashboardToday } from '../context/DashboardTodayContext'
 import { clientName, useWork } from '../context/WorkContext'
 import { todayKey } from '../lib/growthMath'
+import { useFinance } from '../context/FinanceContext'
+import { entryId } from '../modules/money/model'
+import { useTeamProjects } from '../modules/project/TeamProjectsContext'
 import { invoiceStatus, invoiceTotals } from '../lib/invoice'
 
 const OPEN = ['sent', 'partial', 'overdue']
@@ -12,6 +15,8 @@ const OPEN = ['sent', 'partial', 'overdue']
 export function useWorkSummary() {
   const { projects, invoices, clients } = useWork()
   const { tasks } = useDashboardToday()
+  const { transactions } = useFinance()
+  const { myPay } = useTeamProjects()
   const today = todayKey()
 
   return useMemo(() => {
@@ -41,9 +46,13 @@ export function useWorkSummary() {
     if (lateProjects.length) attention.push({ id: 'projects', icon: 'project', urgent: true, href: lateProjects.length === 1 ? `/dashboard/projects/${lateProjects[0].id}` : '/dashboard/projects?status=active', text: lateProjects.length === 1 ? `${lateProjects[0].name} is past its deadline` : `${lateProjects.length} projects are past their deadline` })
     if (lateTasks.length) attention.push({ id: 'tasks', icon: 'task', urgent: true, href: lateTasks.length === 1 ? `/dashboard/projects/${lateTasks[0].projectId}` : '/dashboard/tasks?filter=overdue', text: n(lateTasks.length, 'project task is late', 'project tasks are late') })
 
+    const have = new Set(transactions.map((t) => t.id))
+    const unposted = myPay.filter((p) => p.kind === 'paid' && !have.has(entryId(p.id, 'in')))
+    if (unposted.length) attention.push({ id: 'pay', icon: 'invoice', href: `/dashboard/projects/${unposted[0].projectId}?tab=money`, text: n(unposted.length, 'payment to you isn’t in your accounts yet', 'payments to you aren’t in your accounts yet'), amounts: unposted })
+
     return {
       today, projects, clients, active, workTasks, openTasks, lateTasks, overdue, debtors, attention, openInvoices: open,
       invoiced: amounts(billed, 'total'), received: amounts(billed, 'paid'), due: amounts(open, 'balance'), overdueDue: amounts(overdue, 'balance'),
     }
-  }, [projects, invoices, clients, tasks, today])
+  }, [projects, invoices, clients, tasks, today, transactions, myPay])
 }

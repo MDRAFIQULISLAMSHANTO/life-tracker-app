@@ -5,6 +5,7 @@ import { X, ChevronDown, TrendingUp, TrendingDown, CreditCard, Wallet } from 'lu
 import { TRANSACTION_TYPES } from '../../utils/constants'
 import { useFinance } from '../../context/FinanceContext'
 import { useToast } from '../../context/ToastContext'
+import ProjectSelect from '../../modules/money/ProjectSelect'
 import { formatCurrency } from '../../utils/formatters'
 
 function QuickAddModal({ isOpen, onClose }) {
@@ -16,6 +17,7 @@ function QuickAddModal({ isOpen, onClose }) {
   const [catOpen, setCatOpen] = useState(false)
 
   const [accountId, setAccountId] = useState('')
+  const [projectId, setProjectId] = useState('')
   const [error, setError] = useState('')
 
   const { expenseCategories, incomeCategories, addTransaction, deleteTransaction, defaultEntryDate, accounts, viewBalances, currency } = useFinance()
@@ -49,11 +51,11 @@ function QuickAddModal({ isOpen, onClose }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const result = addTransaction({ type: selectedType, amount, category, description, date, accountId })
+    const result = addTransaction({ type: selectedType, amount, category, description, date, accountId, projectId })
     if (!result.ok) { setError(result.error || 'Could not add.'); return }
     try { localStorage.setItem('livio_quickadd_account', accountId) } catch { /* private mode */ }
     toast.show(`Added ${formatCurrency(Number(amount), currency)} · ${category}`, { actionLabel: 'Undo', onAction: () => deleteTransaction(result.tx.id) })
-    setAmount(''); setCategory(''); setDescription('')
+    setAmount(''); setCategory(''); setDescription(''); setProjectId('')
     setDate(defaultEntryDate)
     onClose()
   }
@@ -217,6 +219,8 @@ function QuickAddModal({ isOpen, onClose }) {
               )}
             </div>
           </div>
+
+          <ProjectSelect value={projectId} onChange={setProjectId} />
 
           {/* Description */}
           <div>

@@ -76,7 +76,7 @@ service cloud.firestore {
                             || (resource.data.area == 'members' && canRead(pid, 'members'))
                             || (resource.data.area == 'tasks' && canRead(pid, 'tasks')
                                 && (member(pid).perms.tasks.scope == 'all' || resource.data.actorId == request.auth.uid))
-                            || (resource.data.area in ['files', 'questions'] && canRead(pid, resource.data.area)
+                            || (resource.data.area in ['files', 'questions', 'payouts'] && canRead(pid, resource.data.area)
                                 && (member(pid).perms[resource.data.area].scope == 'all' || resource.data.actorId == request.auth.uid)))
                         && (member(pid).perms.history.scope == 'all' || resource.data.actorId == request.auth.uid));
         allow write: if false;
@@ -108,6 +108,13 @@ service cloud.firestore {
         allow read: if isSuper()
                     || (canRead(pid, 'questions') && notHidden('questions')
                         && (member(pid).perms.questions.scope == 'all' || request.auth.uid in resource.data.visibleTo));
+        allow write: if false;
+      }
+      // Agreed pay and payments. Most people see only their own.
+      match /payouts/{id} {
+        allow read: if isSuper()
+                    || (canRead(pid, 'payouts') && notHidden('payouts')
+                        && (member(pid).perms.payouts.scope == 'all' || resource.data.toUid == request.auth.uid));
         allow write: if false;
       }
       match /tasks/{tid} {

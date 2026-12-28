@@ -48,6 +48,16 @@ function normalizeProject(raw) {
   }
 }
 
+/** The client side of a team project. It lives here, in my own account, so nobody else in the project can see it. */
+function normalizeDeal(raw) {
+  return {
+    id: String(raw.id),
+    clientId: raw.clientId || null,
+    price: Math.max(0, round2(raw.price)),
+    currency: /^[A-Z]{3}$/.test(raw.currency || '') ? raw.currency : 'BDT',
+  }
+}
+
 function normalizeInvoice(raw) {
   return {
     id: raw.id || safeId('in'),
@@ -83,6 +93,7 @@ function normalize(raw) {
     },
     clients: items(r.clients).map(normalizeClient),
     projects: items(r.projects).map(normalizeProject),
+    deals: items(r.deals).filter((d) => d.id).map(normalizeDeal),
     invoices: items(r.invoices).map(normalizeInvoice),
   }
 }
@@ -95,7 +106,7 @@ export function WorkProvider({ children }) {
   const { state, setState, hydrated } = useSyncedDoc({ storageKey: 'livio_work_v1', path: PATH, normalize })
 
   const value = useMemo(() => {
-    const { clients, projects, invoices, profile } = state
+    const { clients, projects, deals, invoices, profile } = state
     const patchInvoice = (id, fn) =>
       setState((s) => ({ ...s, invoices: s.invoices.map((i) => (i.id === id ? normalizeInvoice({ ...i, ...fn(i) }) : i)) }))
 
@@ -119,7 +130,7 @@ export function WorkProvider({ children }) {
       },
 
       deleteClient: (id) => {
-        if (projects.some((p) => p.clientId === id) || invoices.some((i) => i.clientId === id)) {
+        if ([...projects, ...deals].some((p) => p.clientId === id) || invoices.some((i) => i.clientId === id)) {
           return fail('This client has projects or invoices, so it can’t be deleted.')
         }
         setState((s) => ({ ...s, clients: s.clients.filter((c) => c.id !== id) }))
@@ -132,6 +143,12 @@ export function WorkProvider({ children }) {
         const project = normalizeProject({ ...projects.find((p) => p.id === payload.id), ...payload })
         setState((s) => ({ ...s, projects: upsert(s.projects, project) }))
         return { ok: true, project }
+      },
+
+      saveDeal: (payload) => {
+        const deal = normalizeDeal({ ...deals.find((d) => d.id === payload.id), ...payload })
+        setState((s) => ({ ...s, deals: upsert(s.deals, deal) }))
+        return { ok: true, deal }
       },
 
       /** Invoices are financial records: they block deletion rather than vanish with the project. */

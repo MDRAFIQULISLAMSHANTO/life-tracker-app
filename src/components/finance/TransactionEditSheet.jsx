@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useFinance } from '../../context/FinanceContext'
 import { useToast } from '../../context/ToastContext'
+import ProjectSelect from '../../modules/money/ProjectSelect'
 import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
 
 export default function TransactionEditSheet({ open, tx, onClose }) {
@@ -32,6 +33,7 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
   const [description, setDescription] = useState('')
   const [date, setDate] = useState('')
   const [accountId, setAccountId] = useState('')
+  const [projectId, setProjectId] = useState('')
   const [error, setError] = useState('')
 
   // Refill on every open so editing one row then another never shows the
@@ -43,6 +45,7 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
     setDescription(tx.description || '')
     setDate(tx.date || '')
     setAccountId(tx.accountId || accounts[0]?.id || '')
+    setProjectId(tx.projectId || '')
     setError('')
   }, [open, tx, accounts])
 
@@ -69,7 +72,7 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
 
   const submit = (e) => {
     e.preventDefault()
-    const res = updateTransaction(tx.id, { amount, ...(lockCategory ? {} : { category }), description, date, accountId })
+    const res = updateTransaction(tx.id, { amount, ...(lockCategory ? {} : { category, projectId }), description, date, accountId })
     if (!res.ok) {
       setError(res.error || 'Could not save.')
       return
@@ -143,6 +146,8 @@ export default function TransactionEditSheet({ open, tx, onClose }) {
               onChange={(e) => setDescription(e.target.value)}
             />
           </Field>
+
+          {!lockCategory && <ProjectSelect value={projectId} onChange={setProjectId} />}
 
           {error && (
             <p className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>
