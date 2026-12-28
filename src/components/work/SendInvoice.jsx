@@ -18,7 +18,7 @@ async function callShare(method, { token, body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || 'Could not reach the server.')
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Could not reach the server.'), { status: res.status })
   return data
 }
 
@@ -43,6 +43,7 @@ export function useInvoiceShare(invoice) {
       setInvoiceShare(id, { token: res.token, key })
       return true
     } catch (e) {
+      if (e.status === 410) setInvoiceShare(id, { token: null, key: null })
       setError(e.message)
       return false
     } finally {

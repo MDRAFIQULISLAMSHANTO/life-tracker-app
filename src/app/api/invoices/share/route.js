@@ -32,10 +32,18 @@ export async function POST(req) {
     if (error) return error
     const invoice = publicSnapshot(body.invoice, body.profile, new Date().toISOString().slice(0, 10))
     if (!invoice.number || invoiceTotals(invoice).total <= 0) return err('The invoice is incomplete.', 400)
-    const target = ref || adminDb().collection('public_invoices').doc(randomBytes(24).toString('base64url'))
-    await target.set({ userId: caller.uid, invoice, updatedAt: new Date().toISOString() })
-    return Response.json({ ok: true, token: target.id })
+    const updatedAt = new Date().toISOString()
+    if (ref) {
+      // update(), never set(): it fails on a missing document, so a link that was
+      // turned off (even a moment ago, on another device) can't come back.
+      await ref.update({ invoice, updatedAt })
+      return Response.json({ ok: true, token: ref.id })
+    }
+    const created = adminDb().collection('public_invoices').doc(randomBytes(24).toString('base64url'))
+    await created.set({ userId: caller.uid, invoice, updatedAt })
+    return Response.json({ ok: true, token: created.id })
   } catch (e) {
+    if (e?.code === 5) return err('This link was turned off. Create a new one to share the invoice again.', 410) // Firestore NOT_FOUND
     console.error('[invoices] share failed:', e?.message || e)
     return err('Could not create the link. Please try again.', 500)
   }
