@@ -7,10 +7,27 @@ import { Card, SegmentedControl } from '../../components/ui'
 import { can } from '../people/permissions'
 import { useLive } from '../project/client'
 import { FIELD_LABELS, TEAM_STATUS } from '../project/fields'
+import { TASK_LABELS } from '../tasks/model'
 
 const PAGE = 50
 const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const shown = (field, v) => (field === 'status' ? TEAM_STATUS[v]?.label : v) || 'empty'
+const shown = (field, v) => (field === 'status' && TEAM_STATUS[v]?.label) || v || 'empty'
+const labelOf = (a, field) => (a.area === 'tasks' ? TASK_LABELS[field] : FIELD_LABELS[field]) || field
+
+export function ActivityList({ rows, hideName = false }) {
+  if (!rows.length) return null
+  return (
+    <ol className="flex flex-col gap-3">
+      {rows.map((a) => (
+        <li key={a.id} className="break-words text-sm" style={{ color: 'var(--text-1)' }}>
+          <p><strong>{a.actorName}</strong> {a.action} {hideName ? 'this task' : a.itemName && <strong>{a.itemName}</strong>}</p>
+          {a.changes.map((c) => <p key={c.field} className="whitespace-pre-line" style={{ color: 'var(--text-2)' }}>{labelOf(a, c.field)}: {c.before !== '' && `${shown(c.field, c.before)} → `}{shown(c.field, c.after)}</p>)}
+          <p className="text-xs" style={{ color: 'var(--text-2)' }}>{when(a.at)}</p>
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 /** Rules allow one area per query, and only a person's own entries when that is all they may see. */
 function useArea(project, area, allowed, ownUid, count) {
@@ -24,7 +41,8 @@ export default function HistoryTab({ project, me, isSuper, uid }) {
   const ownUid = !isSuper && me?.perms?.history?.scope !== 'all' ? uid : null
   const details = useArea(project, 'project', isSuper || can(me, 'project'), ownUid, count)
   const people = useArea(project, 'members', isSuper || can(me, 'members'), ownUid, count)
-  const sources = { all: [details, people], project: [details], members: [people] }[filter]
+  const tasks = useArea(project, 'tasks', isSuper || can(me, 'tasks'), ownUid || (!isSuper && me?.perms?.tasks?.scope !== 'all' ? uid : null), count)
+  const sources = { all: [details, people, tasks], project: [details], members: [people], tasks: [tasks] }[filter]
   // Ids count down over time, so sorting by id puts the newest first.
   const rows = sources.flatMap((s) => s.data || []).sort((a, b) => a.id.localeCompare(b.id)).slice(0, count)
   const more = sources.some((s) => (s.data?.length || 0) >= count)
@@ -33,20 +51,12 @@ export default function HistoryTab({ project, me, isSuper, uid }) {
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-extrabold" style={{ color: 'var(--text-1)' }}>History</h2>
-        <SegmentedControl size="sm" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'project', label: 'Details' }, { value: 'members', label: 'Access' }]} />
+        <SegmentedControl size="sm" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'tasks', label: 'Tasks' }, { value: 'project', label: 'Details' }, { value: 'members', label: 'Access' }]} />
       </div>
       {ownUid && <p className="text-sm" style={{ color: 'var(--text-2)' }}>You see the changes you made.</p>}
       {sources.some((s) => s.error) && <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>Some history could not be loaded.</p>}
       {rows.length === 0 && !sources.some((s) => s.loading || s.error) && <p className="text-sm" style={{ color: 'var(--text-2)' }}>Nothing here yet.</p>}
-      <ol className="flex flex-col gap-3">
-        {rows.map((a) => (
-          <li key={a.id} className="break-words text-sm" style={{ color: 'var(--text-1)' }}>
-            <p><strong>{a.actorName}</strong> {a.action} {a.itemName && <strong>{a.itemName}</strong>}</p>
-            {a.changes.map((c) => <p key={c.field} style={{ color: 'var(--text-2)' }}>{FIELD_LABELS[c.field] || c.field}: {c.before !== '' && `${shown(c.field, c.before)} → `}{shown(c.field, c.after)}</p>)}
-            <p className="text-xs" style={{ color: 'var(--text-2)' }}>{when(a.at)}</p>
-          </li>
-        ))}
-      </ol>
+      <ActivityList rows={rows} />
       {more && <button type="button" onClick={() => setCount((c) => c + PAGE)} className="min-h-[44px] self-start text-sm font-bold" style={{ color: 'var(--accent)' }}>Show older</button>}
     </Card>
   )

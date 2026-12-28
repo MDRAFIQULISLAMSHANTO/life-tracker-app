@@ -9,6 +9,7 @@ import { useWork } from '../../context/WorkContext'
 import { db } from '../../lib/firebase'
 import { todayKey } from '../../lib/growthMath'
 import { useLive } from '../project/client'
+import { useTeamProjects } from '../project/TeamProjectsContext'
 import { dueItems } from './dueItems'
 
 const Context = createContext({ due: [], news: [], unread: 0, markAllRead: () => {}, markRead: () => {} })
@@ -23,6 +24,7 @@ export function AlertsProvider({ children }) {
   const uid = user?.uid || null
   const { tasks } = useDashboardToday()
   const { projects, invoices } = useWork()
+  const { myTasks } = useTeamProjects()
   const { accounts, transactions, cardEmis, loans, recurring } = useFinance()
   const [today, setToday] = useState(todayKey)
   // An app left open overnight must notice the new day.
@@ -38,10 +40,10 @@ export function AlertsProvider({ children }) {
 
   const due = useMemo(() => {
     const seen = new Set(seenDoc.data?.seen || [])
-    return dueItems({ tasks, work: { projects, invoices }, finance: { accounts, transactions, cardEmis, loans, recurring } }, today)
+    return dueItems({ tasks, teamTasks: myTasks.filter((t) => t.leadId === uid || t.assigneeIds.includes(uid)), work: { projects, invoices }, finance: { accounts, transactions, cardEmis, loans, recurring } }, today)
       .map((i) => ({ ...i, unread: !seenDoc.loading && !seen.has(i.id) }))
-  }, [tasks, projects, invoices, accounts, transactions, cardEmis, loans, recurring, today, seenDoc])
-  const news = useMemo(() => (newsList.data || []).map((n) => ({ ...n, unread: !n.read })), [newsList])
+  }, [tasks, myTasks, uid, projects, invoices, accounts, transactions, cardEmis, loans, recurring, today, seenDoc])
+  const news = useMemo(() => (newsList.data || []).map((n) => ({ ...n, ...(n.count > 1 ? { title: `${n.many} (${n.count})`, url: n.manyUrl } : {}), unread: !n.read })), [newsList])
 
   const markRead = useCallback((items) => {
     const fresh = items.filter((i) => i.unread)

@@ -3,51 +3,42 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { collection, doc } from 'firebase/firestore'
 import { ArrowLeft, FolderKanban, Pencil, Trash2 } from 'lucide-react'
-import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
-import { db } from '../../lib/firebase'
 import { todayKey } from '../../lib/growthMath'
 import { formatInvoiceDate } from '../../lib/invoice'
-import { Badge, Button, Card, CardSkeleton, EmptyState, SegmentedControl } from '../../components/ui'
+import { Badge, Button, Card, CardSkeleton, EmptyState, ProgressBar, SegmentedControl } from '../../components/ui'
 import LinkStat from '../../components/dashboard/LinkStat'
 import HistoryTab from '../history/HistoryTab'
 import PeopleTab from '../people/PeopleTab'
 import { ROLES, can } from '../people/permissions'
-import { teamApi, useLive } from './client'
+import TasksTab from '../tasks/TasksTab'
+import { projectHealth, projectProgress } from '../tasks/model'
+import { teamApi } from './client'
 import { TEAM_STATUS, TRASH_DAYS, eraseDate } from './fields'
 import TeamProjectForm from './TeamProjectForm'
-import { useTeamProjects } from './TeamProjectsContext'
+import { useTeamProject } from './useTeamProject'
 
 export default function TeamProjectPage({ id }) {
-  const { user } = useAuth()
-  const { enabled, isSuper } = useTeamProjects()
+  const { uid, me, isSuper, seesPeople, members, project, people, nameOf, loading, failed } = useTeamProject(id)
   const router = useRouter()
   const { show } = useToast()
   const [editing, setEditing] = useState(false)
-  const uid = user?.uid
   const base = `/dashboard/projects/${id}`
-  const live = useLive(enabled && uid && `project:${id}:${uid}`, () => doc(db, 'projects', id))
-  const mine = useLive(enabled && uid && `me:${id}:${uid}`, () => doc(db, 'projects', id, 'members', uid))
-  const me = mine.data
-  const seesPeople = isSuper || can(me, 'members')
-  const members = useLive(seesPeople && `members:${id}:${uid}`, () => collection(db, 'projects', id, 'members'))
   const wanted = useSearchParams().get('tab')
 
-  if (enabled && (live.loading || mine.loading)) return <CardSkeleton />
-  const project = live.data
-  if (!project || (!isSuper && me?.status !== 'active')) {
-    const failed = live.error === 'failed'
+  if (loading) return <CardSkeleton />
+  if (!project) {
     return <EmptyState icon={FolderKanban} title={failed ? 'Could not load this project' : 'You can’t open this project'} description={failed ? 'Check your connection and try again.' : 'It was deleted, or you are not in it. Ask its owner for an invite.'} action={<Link href="/dashboard/projects"><Button>All projects</Button></Link>} />
   }
 
   const asOwner = isSuper || me?.role === 'owner'
-  const tabs = [{ value: 'overview', label: 'Overview' }, ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
+  const tabs = [{ value: 'overview', label: 'Overview' }, ...(isSuper || can(me, 'tasks') ? [{ value: 'tasks', label: 'Tasks' }] : []), ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
   const tab = tabs.some((t) => t.value === wanted) ? wanted : 'overview'
   const status = TEAM_STATUS[project.status]
   const late = project.status !== 'done' && project.dueDate && project.dueDate < todayKey()
-  const people = (members.data || []).filter((m) => m.status === 'active')
+  const stats = project.taskStats
+  const health = projectHealth(project, todayKey())
   const owner = people.find((m) => m.role === 'owner')
 
   const setTrash = async (restore) => {
@@ -79,10 +70,20 @@ export default function TeamProjectPage({ id }) {
       </div>
       {project.trashed && <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>This project is in the trash. Only you can see it. It is erased for good after {formatInvoiceDate(eraseDate(project.deletedAt))}.</p>}
 
-      {tabs.length > 1 && <SegmentedControl value={tab} onChange={(t) => router.replace(t === 'overview' ? base : `${base}?tab=${t}`, { scroll: false })} options={tabs} />}
+      {tabs.length > 1 && <div className="-mx-1 overflow-x-auto px-1"><SegmentedControl value={tab} onChange={(t) => router.replace(t === 'overview' ? base : `${base}?tab=${t}`, { scroll: false })} options={tabs} /></div>}
 
       {tab === 'overview' && (
         <>
+          {stats?.n > 0 && (
+            <Card className="flex flex-col gap-2">
+              <span className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-2xl font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{projectProgress(stats)}% done</span>
+                {health && <span className="text-sm" style={{ color: 'var(--text-2)' }}><strong style={{ color: health.color }}>{health.label}.</strong> {health.why}</span>}
+              </span>
+              <ProgressBar value={projectProgress(stats)} />
+              <p className="text-sm" style={{ color: 'var(--text-2)' }}>{stats.done || 0} of {stats.n} tasks finished{stats.blocked ? `, ${stats.blocked} blocked` : ''}</p>
+            </Card>
+          )}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {seesPeople && <LinkStat href={`${base}?tab=people`} label="People" value={people.length} hint={owner ? `Owner: ${owner.name}` : undefined} />}
             <Card style={{ padding: '1rem' }}>
@@ -97,6 +98,7 @@ export default function TeamProjectPage({ id }) {
           </Card>
         </>
       )}
+      {tab === 'tasks' && <TasksTab project={project} me={me} isSuper={isSuper} uid={uid} people={people} nameOf={nameOf} />}
       {tab === 'people' && <PeopleTab project={project} me={me} isSuper={isSuper} members={members} uid={uid} />}
       {tab === 'history' && <HistoryTab project={project} me={me} isSuper={isSuper} uid={uid} />}
       {editing && <TeamProjectForm project={project} onClose={() => setEditing(false)} />}

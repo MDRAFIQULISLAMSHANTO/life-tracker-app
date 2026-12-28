@@ -24,6 +24,12 @@ before(async () => {
     await setDoc(doc(db, 'projects', P, 'activity', 'h2'), { area: 'members', actorId: 'dev' })
     await setDoc(doc(db, 'projects', P, 'activity', 'h3'), { area: 'invoices', actorId: 'own' })
     await setDoc(doc(db, 'projects', P, 'costs', 'c1'), { amount: 5 })
+    await setDoc(doc(db, 'projects', P, 'members', 'lone'), { role: 'developer', status: 'active', perms: { ...rolePerms('developer'), tasks: { read: true, create: true, edit: false, delete: false, scope: 'own' }, history: { read: true, scope: 'all' } } })
+    for (const id of [P, TRASH]) for (const [tid, visibleTo, trashed] of [['mine', ['lone', 'dev'], false], ['other', ['dev'], false], ['bin', ['lone', 'dev'], true]]) {
+      await setDoc(doc(db, 'projects', id, 'tasks', tid), { visibleTo, trashed, open: true, parentId: '' })
+      await setDoc(doc(db, 'projects', id, 'tasks', tid, 'comments', 'c'), { text: 'x', createdAt: '1' })
+    }
+    await setDoc(doc(db, 'projects', P, 'activity', 'h4'), { area: 'tasks', itemId: 'other', actorId: 'dev' })
     await setDoc(doc(db, 'superusers', 'boss'), {})
     await setDoc(doc(db, 'invites', 'x'), { projectId: P })
     await setDoc(doc(db, 'users', 'own', 'liver', 'finance'), { payload: {} })
@@ -93,4 +99,41 @@ test('invites, other superuser records and unbuilt areas are closed', async () =
   await assertFails(getDoc(doc(as('boss'), 'users', 'own', 'notifications', 'x')))
   await assertFails(getDoc(doc(as('own'), 'superusers', 'boss')))
   await assertFails(getDocs(collection(as('own'), 'projects', P, 'costs')))
+})
+
+const tasks = (db, id = P) => collection(db, 'projects', id, 'tasks')
+const live = where('trashed', '==', false)
+const openTasks = [live, where('open', '==', true)]
+test('tasks: everyone with access lists them, "own only" people list just theirs', async () => {
+  for (const uid of ['own', 'dev', 'view', 'boss']) await assertSucceeds(getDocs(query(tasks(as(uid)), ...openTasks, limit(200))))
+  for (const uid of ['cli', 'gone', 'stranger', 'lone']) await assertFails(getDocs(query(tasks(as(uid)), ...openTasks, limit(200))))
+  const lone = as('lone')
+  await assertSucceeds(getDocs(query(tasks(lone), where('visibleTo', 'array-contains', 'lone'), ...openTasks)))
+  await assertSucceeds(getDocs(query(tasks(lone), where('visibleTo', 'array-contains', 'lone'), live, where('parentId', '==', 'x'), limit(100))))
+  await assertFails(getDocs(query(tasks(lone), where('visibleTo', 'array-contains', 'dev'), ...openTasks)))
+  await assertFails(getDoc(doc(tasks(lone), 'other')))
+  await assertSucceeds(getDoc(doc(tasks(lone), 'mine')))
+  await assertFails(getDocs(query(collectionGroup(as('dev'), 'tasks'), ...openTasks)))
+})
+test('comments follow their task', async () => {
+  const c = (db, tid, id = P) => getDocs(query(collection(db, 'projects', id, 'tasks', tid, 'comments'), limit(50)))
+  await assertSucceeds(c(as('lone'), 'mine'))
+  await assertSucceeds(c(as('boss'), 'other'))
+  for (const [uid, tid] of [['lone', 'other'], ['cli', 'mine'], ['gone', 'mine'], ['dev', 'bin'], ['stranger', 'mine']]) await assertFails(c(as(uid), tid))
+  await assertFails(c(as('dev'), 'mine', TRASH))
+})
+test('deleted tasks show to those who can restore them; a deleted project shows to its owner', async () => {
+  await assertSucceeds(getDocs(query(tasks(as('adm')), where('trashed', '==', true), limit(50))))
+  await assertFails(getDocs(query(tasks(as('dev')), where('trashed', '==', true), limit(50))))
+  await assertFails(getDocs(query(tasks(as('adm'), TRASH), ...openTasks)))
+  await assertSucceeds(getDocs(query(tasks(as('own'), TRASH), ...openTasks)))
+})
+test('task history follows the task access, and nobody writes tasks', async () => {
+  await assertSucceeds(history(as('adm'), 'tasks', where('itemId', '==', 'other')))
+  await assertFails(history(as('lone'), 'tasks'))
+  await assertSucceeds(history(as('lone'), 'tasks', where('actorId', '==', 'lone')))
+  for (const uid of ['own', 'boss']) {
+    await assertFails(updateDoc(doc(tasks(as(uid)), 'mine'), { status: 'done' }))
+    await assertFails(setDoc(doc(as(uid), 'projects', P, 'tasks', 'mine', 'comments', 'n'), { text: 'x' }))
+  }
 })

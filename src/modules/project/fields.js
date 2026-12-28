@@ -14,9 +14,9 @@ export const TEAM_ID = /^tp_[a-f0-9]{24}$/
 export const TRASH_DAYS = 30
 export const eraseDate = (deletedAt) => new Date(Date.parse(deletedAt) + TRASH_DAYS * 86400000).toISOString().slice(0, 10)
 
-export const FIELD_LABELS = { name: 'Name', description: 'Description', status: 'Status', currency: 'Currency', startDate: 'Start date', dueDate: 'Deadline', role: 'Role', perms: 'Access', owner: 'Owner' }
+export const FIELD_LABELS = { name: 'Name', description: 'Description', status: 'Status', currency: 'Currency', startDate: 'Start date', dueDate: 'Deadline', role: 'Role', perms: 'Access', owner: 'Owner', tasks: 'Open tasks' }
 
-const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
+export const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
 const CHECKS = {
   name: (v) => (v.trim() && v.trim().length <= 160 ? null : 'Enter a project name of up to 160 letters.'),
   description: (v) => (v.length <= 2000 ? null : 'Keep the description under 2,000 letters.'),

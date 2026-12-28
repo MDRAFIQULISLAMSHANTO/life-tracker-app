@@ -38,7 +38,7 @@ function openBill(card, finance, today) {
  * @returns {Array<{id, kind, text, href, late: boolean, date: string}>} late first, then by date.
  * The id changes when something goes from due to late, so it counts as new again.
  */
-export function dueItems({ tasks, work, finance }, today) {
+export function dueItems({ tasks, teamTasks, work, finance }, today) {
   const out = []
   /** Adds an item when `date` is late or at most `ahead` days away. */
   const add = (kind, id, date, name, href, ahead = 0) => {
@@ -54,6 +54,8 @@ export function dueItems({ tasks, work, finance }, today) {
     const project = projects.get(t.projectId)
     add('task', t.id, t.dueDate || t.date, project ? `${t.title} (${project.name})` : t.title, project ? `/dashboard/projects/${t.projectId}` : '/dashboard/tasks')
   })
+  // Shared tasks I have to do. One day ahead, because others wait for them.
+  list(teamTasks).forEach((t) => add('task', t.id, t.dueDate, `${t.title} (${t.projectName})`, `/dashboard/projects/${t.projectId}/tasks/${t.id}`, 1))
   projects.forEach((p) => { if ((p.status || 'active') === 'active') add('project', p.id, p.dueDate, `Project ${p.name}`, `/dashboard/projects/${p.id}`) })
   list(work?.invoices).forEach((i) => {
     if (['sent', 'partial', 'overdue'].includes(invoiceStatus(i, today))) add('invoice', i.id, i.dueDate, `Invoice ${i.number}`, '/dashboard/invoices')

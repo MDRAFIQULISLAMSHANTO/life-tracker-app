@@ -4,14 +4,15 @@
  */
 import { handleSchedule } from '@vercel/schedules'
 import { adminDb } from '../../../../lib/firebaseAdmin'
-import { purgeTrash } from '../../../../modules/project/purge'
+import { purgeTasks, purgeTrash } from '../../../../modules/project/purge'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
 
 export const POST = handleSchedule(async () => {
   const result = await purgeTrash(adminDb())
-  console.info('[purge]', result)
+  const tasks = await purgeTasks(adminDb())
+  console.info('[purge]', { projects: result, tasks })
   // Marks the run as failed in Vercel; the next day tries again.
-  if (result.failed) throw new Error(`${result.failed} project(s) could not be erased`)
+  if (result.failed + tasks.failed) throw new Error(`${result.failed} project(s) and ${tasks.failed} task(s) could not be erased`)
 })

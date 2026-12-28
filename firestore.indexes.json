@@ -1,0 +1,10 @@
+{
+  "indexes": [
+    { "collectionGroup": "projects", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "memberIds", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }] },
+    { "collectionGroup": "projects", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "memberIds", "arrayConfig": "CONTAINS" }, { "fieldPath": "ownerId", "order": "ASCENDING" }, { "fieldPath": "trashed", "order": "ASCENDING" }] },
+    { "collectionGroup": "tasks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }] },
+    { "collectionGroup": "tasks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }, { "fieldPath": "open", "order": "ASCENDING" }] },
+    { "collectionGroup": "tasks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }, { "fieldPath": "parentId", "order": "ASCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

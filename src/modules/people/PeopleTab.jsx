@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Copy, UserPlus } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { formatInvoiceDate } from '../../lib/invoice'
-import { Badge, Button, Card, Field, Input, Sheet } from '../../components/ui'
+import { Badge, Button, Card, Field, Input, Select, Sheet } from '../../components/ui'
 import { teamApi } from '../project/client'
 import AccessFields from './AccessFields'
 import { ROLES, can, outranks, rolePerms } from './permissions'
@@ -55,7 +55,8 @@ function InviteSheet({ project, allowAdmin, onClose, onDone }) {
   )
 }
 
-function MemberSheet({ project, member, asOwner, canEdit, canRemove, onClose }) {
+function MemberSheet({ project, member, heirs, asOwner, canEdit, canRemove, onClose }) {
+  const [toUid, setToUid] = useState('')
   const [access, setAccess] = useState({ role: member.role, perms: { ...rolePerms('viewer'), ...member.perms } })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -72,7 +73,8 @@ function MemberSheet({ project, member, asOwner, canEdit, canRemove, onClose }) 
         <Alert>{error}</Alert>
         {canEdit && <Button type="submit" size="lg" full disabled={busy}>Save access</Button>}
         {asOwner && <Button variant="secondary" full disabled={busy} onClick={() => window.confirm(`Make ${member.name} the owner of “${project.name}”? The current owner becomes an admin and can’t undo this alone.`) && run(() => teamApi('POST', `/projects/${project.id}/transfer-ownership`, { toUid: member.id, version: project.version }))}>Make owner</Button>}
-        {canRemove && <Button variant="danger" full disabled={busy} onClick={() => window.confirm(`Remove ${member.name}? They lose access right away.`) && run(() => teamApi('DELETE', url))}>Remove from project</Button>}
+        {canRemove && heirs.length > 0 && <Field label="When removed, open tasks go to" htmlFor="mb-heir" hint="Reviews without a new person go to the owner."><Select id="mb-heir" value={toUid} onChange={(e) => setToUid(e.target.value)}><option value="">Nobody</option>{heirs.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></Field>}
+        {canRemove && <Button variant="danger" full disabled={busy} onClick={() => window.confirm(`Remove ${member.name}? They lose access right away.`) && run(() => teamApi('DELETE', url, { toUid }))}>Remove from project</Button>}
       </form>
     </Sheet>
   )
@@ -149,7 +151,7 @@ export default function PeopleTab({ project, me, isSuper, members, uid }) {
         </Card>
       )}
       {sheet === 'invite' && <InviteSheet project={project} allowAdmin={asOwner} onClose={() => setSheet(null)} onDone={load} />}
-      {sheet?.member && <MemberSheet project={project} asOwner={asOwner} {...sheet} onClose={() => setSheet(null)} />}
+      {sheet?.member && <MemberSheet project={project} heirs={isSuper || can(me, 'tasks', 'edit') ? active.filter((m) => m.id !== sheet.member.id && can(m, 'tasks')) : []} asOwner={asOwner} {...sheet} onClose={() => setSheet(null)} />}
     </div>
   )
 }

@@ -73,9 +73,30 @@ service cloud.firestore {
         allow read: if isSuper()
                     || (canRead(pid, 'history')
                         && ((resource.data.area == 'project' && canRead(pid, 'project'))
-                            || (resource.data.area == 'members' && canRead(pid, 'members')))
+                            || (resource.data.area == 'members' && canRead(pid, 'members'))
+                            || (resource.data.area == 'tasks' && canRead(pid, 'tasks')
+                                && (member(pid).perms.tasks.scope == 'all' || resource.data.actorId == request.auth.uid)))
                         && (member(pid).perms.history.scope == 'all' || resource.data.actorId == request.auth.uid));
         allow write: if false;
+      }
+
+      // Nobody but the owner opens the tasks of a project in the trash. "Own
+      // only" people see the tasks they are part of, and a deleted task shows
+      // only to people who could restore it.
+      function seesTask(t) {
+        return canRead(pid, 'tasks')
+               && (member(pid).perms.tasks.scope == 'all' || request.auth.uid in t.visibleTo)
+               && (t.trashed == false || member(pid).perms.tasks.delete == true)
+               && (get(/databases/$(database)/documents/projects/$(pid)).data.trashed == false || member(pid).role == 'owner');
+      }
+      match /tasks/{tid} {
+        allow read: if seesTask(resource.data) || isSuper();
+        allow write: if false;
+
+        match /comments/{id} {
+          allow read: if seesTask(get(/databases/$(database)/documents/projects/$(pid)/tasks/$(tid)).data) || isSuper();
+          allow write: if false;
+        }
       }
     }
 

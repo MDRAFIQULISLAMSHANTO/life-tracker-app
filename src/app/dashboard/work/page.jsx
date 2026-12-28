@@ -9,11 +9,11 @@ import { useFinance } from '../../../context/FinanceContext'
 import { usePrivacy } from '../../../context/PrivacyContext'
 import { useWorkSummary } from '../../../hooks/useWorkSummary'
 import { formatInvoiceDate, formatSums, sumByCurrency } from '../../../lib/invoice'
-import { dueMeta, sortTasks } from '../../../components/dashboard/TaskBits'
 import Attention from '../../../components/dashboard/Attention'
 import LinkStat from '../../../components/dashboard/LinkStat'
 import InvoiceList from '../../../components/work/InvoiceList'
 import TeamProjectCard from '../../../modules/project/TeamProjectCards'
+import MyWork from '../../../modules/tasks/MyWork'
 import { useTeamProjects } from '../../../modules/project/TeamProjectsContext'
 import { InvoiceFormSheet, ProjectFormSheet } from '../../../components/work/WorkForms'
 import { Button, Card, EmptyState, PageHeader, ProgressBar } from '../../../components/ui'
@@ -62,7 +62,8 @@ export default function ProjectDashboard() {
   const [sheet, setSheet] = useState(null)
   if (loading || !user) return null
 
-  const nextTasks = sortTasks(w.openTasks).slice(0, 8)
+  const teamTasks = team.myTasks.filter((t) => t.leadId === user.uid || t.assigneeIds.includes(user.uid))
+  const lateCount = w.lateTasks.length + teamTasks.filter((t) => t.dueDate && t.dueDate < w.today).length
   const unpaid = [...w.openInvoices].sort((a, b) => (a.invoice.dueDate || '9').localeCompare(b.invoice.dueDate || '9')).slice(0, 5).map((r) => r.invoice)
   const actions = (
     <>
@@ -78,7 +79,7 @@ export default function ProjectDashboard() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <LinkStat href="/dashboard/projects?status=active" label="Active projects" value={w.active.length + team.projects.filter((p) => p.status === 'active').length} hint={`${w.projects.length + team.projects.length} in total`} />
-        <LinkStat href="#tasks" label="Open tasks" value={w.openTasks.length} hint={w.lateTasks.length ? `${w.lateTasks.length} late` : 'None late'} tone={w.lateTasks.length ? 'var(--danger)' : undefined} />
+        <LinkStat href="#tasks" label="Open tasks" value={w.openTasks.length + teamTasks.length} hint={lateCount ? `${lateCount} late` : 'None late'} tone={lateCount ? 'var(--danger)' : undefined} />
         <LinkStat href="/dashboard/invoices?status=unpaid" label="Clients owe you" value={mask(formatSums(w.due, currency))} hint={`${w.openInvoices.length} unpaid`} />
         <LinkStat href="/dashboard/invoices?status=overdue" label="Overdue" value={mask(formatSums(w.overdueDue, currency))} hint={w.overdue.length ? `${w.overdue.length} late` : 'None late'} tone={w.overdue.length ? 'var(--danger)' : undefined} />
       </div>
@@ -110,20 +111,8 @@ export default function ProjectDashboard() {
           ))}
         </Panel>
 
-        <Panel id="tasks" title="Next tasks" link={['All tasks', '/dashboard/tasks']}>
-          {nextTasks.length === 0 && <Nothing>No open project tasks.</Nothing>}
-          {nextTasks.map((t) => {
-            const due = dueMeta(t)
-            return (
-              <Link key={t.id} href={`/dashboard/projects/${t.projectId}`} className={row} style={rowStyle}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold" style={{ color: 'var(--text-1)' }}>{t.title}</span>
-                  <span className="block truncate text-xs" style={{ color: 'var(--text-2)' }}>{t.project.name}</span>
-                </span>
-                <span className="shrink-0 text-xs font-semibold" style={{ color: due.tone === 'overdue' ? 'var(--danger)' : 'var(--text-2)' }}>{due.label}</span>
-              </Link>
-            )
-          })}
+        <Panel id="tasks" title="My work" link={['All tasks', '/dashboard/tasks']}>
+          <MyWork own={w.openTasks} />
         </Panel>
 
         <Panel title="Unpaid invoices" link={['All invoices', '/dashboard/invoices']}>

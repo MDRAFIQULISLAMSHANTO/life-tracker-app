@@ -13,6 +13,7 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { adminDb, isAdminConfigured, verifiedEmail, verifyBearer } from '../../../lib/firebaseAdmin'
 import { recordActivity } from '../../../modules/history/record'
+import { planHandover } from '../../../modules/tasks/server'
 import { getAuth } from 'firebase-admin/auth'
 import { getApps, getApp } from 'firebase-admin/app'
 
@@ -45,6 +46,8 @@ export async function DELETE(req) {
       await db.runTransaction(async (tx) => {
         const ref = d.ref.collection('members').doc(uid)
         if ((await tx.get(ref)).data()?.status !== 'active') return
+        const handOver = await planHandover(tx, d.ref, d.data().ownerId, uid)
+        handOver()
         tx.update(ref, { status: 'removed', perms: {}, email: '', version: FieldValue.increment(1), removedAt: new Date().toISOString() })
         tx.update(d.ref, { memberIds: FieldValue.arrayRemove(uid) })
         recordActivity(tx, d.ref, { caller, area: 'members', action: 'left the project', itemType: 'member', itemId: uid, itemName: '' })

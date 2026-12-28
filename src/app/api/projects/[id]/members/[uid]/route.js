@@ -1,8 +1,9 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { ApiError, openProject, projectRoute, requireAccess, requireLive, requireVersion } from '../../../../../../lib/projectApi'
 import { recordActivity } from '../../../../../../modules/history/record'
-import { emailAlert, notify } from '../../../../../../modules/alerts/server'
-import { AREAS, ROLES, memberChangeError, normalizePerms, outranks, rolePerms } from '../../../../../../modules/people/permissions'
+import { emailAlert, notify, notifyGrouped } from '../../../../../../modules/alerts/server'
+import { planHandover } from '../../../../../../modules/tasks/server'
+import { AREAS, ROLES, can, memberChangeError, normalizePerms, outranks, rolePerms } from '../../../../../../modules/people/permissions'
 
 async function openMember(tx, ctx, uid) {
   if (!/^[\w-]{1,128}$/.test(uid || '')) throw new ApiError(404, 'That person is not in this project.')
@@ -30,6 +31,10 @@ export const PATCH = projectRoute(async ({ params, body, caller, db }) => {
       ...(areas.length ? [{ field: 'perms', before: '', after: areas.join(', ') }] : []),
     ]
     if (!changes.length) return null
+    // Someone who can't open tasks any more can't keep them either.
+    const handOver = perms.tasks.read ? null : await planHandover(tx, ctx.ref, ctx.project.ownerId, target.uid)
+    const left = handOver?.()
+    if (left) changes.push({ field: 'tasks', before: '', after: `${left} left without this person` })
     tx.update(ref, { role, perms, version: target.version + 1 })
     recordActivity(tx, ctx.ref, { caller, area: 'members', action: 'changed access for', itemType: 'member', itemId: target.uid, itemName: target.name, changes })
     const news = { title: `${caller.name} changed your access in ${ctx.project.name}`, body: `You are now ${ROLES[role].label}.`, url: `/dashboard/projects/${params.id}` }
@@ -40,8 +45,9 @@ export const PATCH = projectRoute(async ({ params, body, caller, db }) => {
   return {}
 })
 
-/** Remove someone, or leave. Access ends at once; the name stays in the history. */
-export const DELETE = projectRoute(async ({ params, caller, db }) => {
+/** Remove someone, or leave: { toUid? }, who gets their open tasks. Access ends at once; the name stays in the history. */
+export const DELETE = projectRoute(async ({ params, body, caller, db }) => {
+  const toUid = String(body.toUid || '')
   const { told, alert } = await db.runTransaction(async (tx) => {
     const ctx = await openProject(tx, db, params.id, caller)
     const { ref, target } = await openMember(tx, ctx, params.uid)
@@ -51,9 +57,17 @@ export const DELETE = projectRoute(async ({ params, caller, db }) => {
       requireAccess(ctx, 'members', 'delete')
       if (outranks({ actor: ctx.actor, isSuper: ctx.isSuper, other: target })) throw new ApiError(403, 'This person has more access than you, so you can’t remove them.')
     }
+    let heir = null
+    if (toUid) {
+      requireAccess(ctx, 'tasks', 'edit')
+      heir = toUid === target.uid ? null : (await openMember(tx, ctx, toUid)).target
+      if (!can(heir, 'tasks')) throw new ApiError(400, 'That person can’t open tasks. Choose someone else.')
+    }
+    const moved = (await planHandover(tx, ctx.ref, ctx.project.ownerId, target.uid, toUid))()
     tx.update(ref, { status: 'removed', perms: {}, email: '', version: target.version + 1, removedAt: new Date().toISOString() })
     tx.update(ctx.ref, { memberIds: FieldValue.arrayRemove(target.uid) })
-    recordActivity(tx, ctx.ref, { caller, area: 'members', action: leaving ? 'left the project' : 'removed', itemType: 'member', itemId: target.uid, itemName: leaving ? '' : target.name })
+    recordActivity(tx, ctx.ref, { caller, area: 'members', action: leaving ? 'left the project' : 'removed', itemType: 'member', itemId: target.uid, itemName: leaving ? '' : target.name, changes: moved ? [{ field: 'tasks', before: '', after: heir ? `${moved} given to ${heir.name}` : `${moved} left without this person` }] : [] })
+    if (moved && heir) notifyGrouped(tx, db, [toUid], { group: `handover:${params.id}`, actorId: caller.uid, title: `${caller.name} gave you ${moved} ${moved === 1 ? 'task' : 'tasks'} from ${target.name} in ${ctx.project.name}`, many: `${caller.name} gave you other people’s tasks in ${ctx.project.name}`, url: `/dashboard/projects/${params.id}?tab=tasks`, manyUrl: `/dashboard/projects/${params.id}?tab=tasks` })
     const news = leaving
       ? { title: `${target.name} left ${ctx.project.name}`, url: `/dashboard/projects/${params.id}` }
       : { title: `${caller.name} removed you from ${ctx.project.name}`, url: '/dashboard/projects' }
