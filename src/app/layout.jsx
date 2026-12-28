@@ -1,14 +1,17 @@
 import './globals.css'
-import { Plus_Jakarta_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import { AuthProvider } from '../context/AuthContext'
 import { FinanceProvider } from '../context/FinanceContext'
 import { ThemeProvider } from '../context/ThemeContext'
 import ServiceWorkerRegistrar from '../components/ServiceWorkerRegistrar'
 
-// Self-hosted by Next — a CSS @import blocked first paint on every page load
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800'],
+// The font file lives in the repo (Plus Jakarta Sans, variable, OFL licence).
+// next/font/google fetched it from Google on every build, and a change in what
+// Google returned was enough to fail the deploy.
+const jakarta = localFont({
+  src: './fonts/PlusJakartaSans-latin.woff2',
+  weight: '200 800',
+  style: 'normal',
   display: 'swap',
   variable: '--font-jakarta',
 })
