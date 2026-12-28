@@ -64,7 +64,9 @@ export const DELETE = projectRoute(async ({ params, body, caller, db }) => {
       heir = toUid === target.uid ? null : (await openMember(tx, ctx, toUid)).target
       if (!can(heir, 'tasks')) throw new ApiError(400, 'That person can’t open tasks. Choose someone else.')
     }
-    const moved = (await planHandover(tx, ctx.ref, ctx.project.ownerId, target.uid, toUid))()
+    // As on the task itself: only an admin or the owner names a new reviewer.
+    const boss = ctx.isSuper || ['owner', 'admin'].includes(ctx.actor.role)
+    const moved = (await planHandover(tx, ctx.ref, ctx.project.ownerId, target.uid, toUid, boss ? toUid : ''))()
     tx.update(ref, { status: 'removed', perms: {}, email: '', version: target.version + 1, removedAt: new Date().toISOString() })
     tx.update(ctx.ref, { memberIds: FieldValue.arrayRemove(target.uid) })
     recordActivity(tx, ctx.ref, { caller, area: 'members', action: leaving ? 'left the project' : 'removed', itemType: 'member', itemId: target.uid, itemName: leaving ? '' : target.name, changes: moved ? [{ field: 'tasks', before: '', after: heir ? `${moved} given to ${heir.name}` : `${moved} left without this person` }] : [] })

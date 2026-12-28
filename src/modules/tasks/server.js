@@ -96,10 +96,10 @@ export const newComment = ({ caller, text, mentionIds = [], parentId = '' }) => 
 /**
  * Someone is leaving: their open tasks go to `toUid`, or stay without a
  * responsible person. Reviews never just disappear, because then anyone could
- * mark the work done: they fall back to the owner.
+ * mark the work done: they go to `reviewToUid`, or else to the owner.
  * Reads now, and returns a function that writes.
  */
-export async function planHandover(tx, projectRef, ownerId, uid, toUid = '') {
+export async function planHandover(tx, projectRef, ownerId, uid, toUid = '', reviewToUid = '') {
   // One filter only, so removing someone never depends on a custom index.
   const snap = await tx.get(projectRef.collection('tasks').where('visibleTo', 'array-contains', uid))
   const rows = snap.docs.map((d) => ({ ref: d.ref, t: d.data() })).filter(({ t }) => t.open && !t.purging).filter(({ t }) => t.leadId === uid || t.assigneeIds.includes(uid) || t.reviewerId === uid)
@@ -108,7 +108,7 @@ export async function planHandover(tx, projectRef, ownerId, uid, toUid = '') {
       const next = {
         leadId: t.leadId === uid ? toUid : t.leadId,
         assigneeIds: t.assigneeIds.filter((u) => u !== uid && !(t.leadId === uid && u === toUid)),
-        reviewerId: t.reviewerId === uid ? toUid || ownerId : t.reviewerId,
+        reviewerId: t.reviewerId === uid ? reviewToUid || ownerId : t.reviewerId,
       }
       tx.update(ref, { ...next, visibleTo: visibleTo({ ...t, ...next }), version: t.version + 1 })
     })

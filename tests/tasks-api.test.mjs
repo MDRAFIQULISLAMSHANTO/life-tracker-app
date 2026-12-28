@@ -195,6 +195,17 @@ test('a manager cannot take the review away and finish the work', async () => {
   const { id: free } = await add(a, id, 'free')
   assert.equal((await patch(mgr, id, free, { fields: { reviewerId: rev.uid } })).status, 200, 'the first reviewer can be chosen')
 })
+test('removing the reviewer does not hand the review to whoever removed them', async () => {
+  const { a, id } = await team()
+  const [mgr, checker] = await Promise.all(['mona', 'chad'].map((n) => person(n)))
+  const all = { read: true, create: true, edit: true, delete: true, scope: 'all' }
+  await join(a, id, mgr, 'manager', { project: { read: true, scope: 'all' }, tasks: all, members: { read: true, delete: true, scope: 'all' } })
+  await join(a, id, checker, 'viewer', { project: { read: true, scope: 'all' }, tasks: { read: true, scope: 'all' } })
+  const { id: t } = await add(a, id, { title: 'x', leadId: mgr.uid, reviewerId: checker.uid })
+  assert.equal((await mgr.call('DELETE', `/projects/${id}/members/${checker.uid}`, { toUid: mgr.uid })).status, 200)
+  assert.equal((await read(id, t)).reviewerId, a.uid)
+  assert.equal((await patch(mgr, id, t, { status: 'done' })).status, 403)
+})
 test('people who left or can no longer see a task hear nothing about it', async () => {
   const { a, dev, lone, id } = await team()
   const { id: t } = await add(a, id, { title: 'secret plan', leadId: lone.uid })

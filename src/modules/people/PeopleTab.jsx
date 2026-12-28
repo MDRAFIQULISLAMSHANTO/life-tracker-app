@@ -73,7 +73,7 @@ function MemberSheet({ project, member, heirs, asOwner, canEdit, canRemove, onCl
         <Alert>{error}</Alert>
         {canEdit && <Button type="submit" size="lg" full disabled={busy}>Save access</Button>}
         {asOwner && <Button variant="secondary" full disabled={busy} onClick={() => window.confirm(`Make ${member.name} the owner of “${project.name}”? The current owner becomes an admin and can’t undo this alone.`) && run(() => teamApi('POST', `/projects/${project.id}/transfer-ownership`, { toUid: member.id, version: project.version }))}>Make owner</Button>}
-        {canRemove && heirs.length > 0 && <Field label="When removed, open tasks go to" htmlFor="mb-heir" hint="Reviews without a new person go to the owner."><Select id="mb-heir" value={toUid} onChange={(e) => setToUid(e.target.value)}><option value="">Nobody</option>{heirs.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></Field>}
+        {canRemove && heirs.length > 0 && <Field label="When removed, open tasks go to" htmlFor="mb-heir" hint="Reviews go to this person only when an admin or the owner decides. Otherwise the owner gets them."><Select id="mb-heir" value={toUid} onChange={(e) => setToUid(e.target.value)}><option value="">Nobody</option>{heirs.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></Field>}
         {canRemove && <Button variant="danger" full disabled={busy} onClick={() => window.confirm(`Remove ${member.name}? They lose access right away.`) && run(() => teamApi('DELETE', url, { toUid }))}>Remove from project</Button>}
       </form>
     </Sheet>
