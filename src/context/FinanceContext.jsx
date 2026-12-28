@@ -1495,9 +1495,9 @@ export function FinanceProvider({ children }) {
           autoPay: autoPay === undefined ? existing?.autoPay || null : normalizeAutoPay(autoPay),
         }
         const loans = existing ? prev.loans.map((l) => (l.id === loanId ? loan : l)) : [loan, ...prev.loans]
-        const accountId = prev.accounts[0]?.id ?? null
+        const fallbackAccountId = prev.accounts[0]?.id ?? null
         const otherTx = prev.transactions.filter((t) => t.sourceLoanId !== loanId)
-        const transactions = [...buildLoanTransactions(loan, accountId), ...otherTx]
+        const transactions = [...buildLoanTransactions(loan, fallbackAccountId), ...otherTx]
         return { ...prev, loans, transactions }
       })
       return { ok: true }
