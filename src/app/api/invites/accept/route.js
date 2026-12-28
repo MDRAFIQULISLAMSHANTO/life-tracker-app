@@ -3,6 +3,7 @@ import { ApiError, isSuperuser, projectRoute, requireLive } from '../../../../li
 import { verifiedEmail } from '../../../../lib/firebaseAdmin'
 import { emailAlert, notify } from '../../../../modules/alerts/server'
 import { recordActivity } from '../../../../modules/history/record'
+import { planCode } from '../../../../modules/people/code'
 import { inviteRef } from '../../../../modules/people/invites'
 import { ROLES, memberChangeError } from '../../../../modules/people/permissions'
 
@@ -47,8 +48,9 @@ export const POST = projectRoute(async ({ body, caller, db }) => {
     const bySuper = await isSuperuser(tx, db, invite.invitedBy)
     if (memberChangeError({ actor: inviter, isSuper: bySuper, role: invite.role, perms: invite.perms })) throw new ApiError(410, 'This invite is no longer valid. Ask for a new one.')
 
+    const code = (await planCode(tx, db, caller.uid))()
     tx.update(ref, { status: 'accepted', acceptedBy: caller.uid, closedAt: now })
-    tx.set(memberRef, { name: caller.name, email: invite.email, role: invite.role, perms: invite.perms, status: 'active', version: (memberSnap.data()?.version || 0) + 1, joinedAt: now })
+    tx.set(memberRef, { name: caller.name, code, email: invite.email, role: invite.role, perms: invite.perms, status: 'active', version: (memberSnap.data()?.version || 0) + 1, joinedAt: now })
     tx.update(projectRef, { memberIds: FieldValue.arrayUnion(caller.uid) })
     recordActivity(tx, projectRef, { ...item, itemName: '', action: 'joined the project', changes: [{ field: 'role', before: '', after: ROLES[invite.role].label }] })
     const news = { title: `${caller.name} joined ${projectSnap.data().name}`, url: `/dashboard/projects/${invite.projectId}` }

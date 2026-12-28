@@ -68,7 +68,7 @@ function MemberSheet({ project, member, heirs, asOwner, canEdit, canRemove, onCl
   return (
     <Sheet open onClose={onClose} title={member.name}>
       <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); run(() => teamApi('PATCH', url, { ...access, version: member.version })) }}>
-        <p className="break-all text-sm" style={{ color: 'var(--text-2)' }}>{member.email}</p>
+        <p className="break-all text-sm" style={{ color: 'var(--text-2)' }}>{member.code && `${member.code} · `}{member.email}</p>
         {canEdit && <AccessFields {...access} onChange={setAccess} allowAdmin={asOwner} />}
         <Alert>{error}</Alert>
         {canEdit && <Button type="submit" size="lg" full disabled={busy}>Save access</Button>}
@@ -123,7 +123,7 @@ export default function PeopleTab({ project, me, isSuper, members, uid }) {
               <li key={m.id} className="flex min-h-[56px] items-center gap-3 rounded-xl px-3 py-2" style={{ background: 'var(--input-bg)' }}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold" style={{ color: 'var(--text-1)' }}>{m.name}{m.id === uid && ' (you)'}</span>
-                  <span className="block truncate text-xs" style={{ color: 'var(--text-2)' }}>{m.email}</span>
+                  <span className="block truncate text-xs" style={{ color: 'var(--text-2)' }}>{m.code && <span className="font-bold tabular-nums">{m.code} · </span>}{m.email}</span>
                 </span>
                 <Badge>{ROLES[m.role]?.label}</Badge>
                 {(canEdit || canRemove) && <Button size="sm" variant="ghost" onClick={() => setSheet({ member: m, canEdit, canRemove })} aria-label={`Manage ${m.name}`}>Manage</Button>}

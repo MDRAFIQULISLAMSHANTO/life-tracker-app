@@ -13,6 +13,7 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { adminDb, isAdminConfigured, verifiedEmail, verifyBearer } from '../../../lib/firebaseAdmin'
 import { recordActivity } from '../../../modules/history/record'
+import { planQuestions } from '../../../modules/questions/server'
 import { planHandover } from '../../../modules/tasks/server'
 import { getAuth } from 'firebase-admin/auth'
 import { getApps, getApp } from 'firebase-admin/app'
@@ -47,7 +48,9 @@ export async function DELETE(req) {
         const ref = d.ref.collection('members').doc(uid)
         if ((await tx.get(ref)).data()?.status !== 'active') return
         const handOver = await planHandover(tx, d.ref, d.data().ownerId, uid)
+        const freeQuestions = await planQuestions(tx, d.ref, uid)
         handOver()
+        freeQuestions()
         tx.update(ref, { status: 'removed', perms: {}, email: '', version: FieldValue.increment(1), removedAt: new Date().toISOString() })
         tx.update(d.ref, { memberIds: FieldValue.arrayRemove(uid) })
         recordActivity(tx, d.ref, { caller, area: 'members', action: 'left the project', itemType: 'member', itemId: uid, itemName: '' })
@@ -62,6 +65,7 @@ export async function DELETE(req) {
     }
     await db.doc(`superusers/${uid}`).delete()
     await db.doc(`emailPrefs/${uid}`).delete()
+    await db.doc(`people/${uid}`).delete()
 
     // Everything the app writes for a user lives under users/{uid}.
     await db.recursiveDelete(db.doc(`users/${uid}`))

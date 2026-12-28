@@ -40,6 +40,11 @@ export const PATCH = projectRoute(async ({ params, body, caller, db }) => {
     if (!ctx.may.edit) throw new ApiError(403, 'You can only change links you added.')
     if ('adminsOnly' in value && value.adminsOnly !== ctx.file.adminsOnly && !isBoss(ctx.who)) throw new ApiError(403, 'Only the owner or an admin can make a link private.')
     const changes = diff(ctx.file, value)
+    // A link that becomes private takes its old names out of the history too.
+    if (value.adminsOnly && !ctx.file.adminsOnly) {
+      const old = await tx.get(ctx.ref.collection('activity').where('area', '==', 'files').where('itemId', '==', ctx.fileRef.id))
+      old.docs.forEach((d) => tx.update(d.ref, { itemName: PRIVATE_NAME, changes: [] }))
+    }
     if (changes.length) save(tx, ctx, caller, value, 'changed', changes.map(shown))
     return { same: !changes.length }
   })

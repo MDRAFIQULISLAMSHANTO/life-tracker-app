@@ -41,10 +41,16 @@ export const memberSeesQuestion = (m, uid, q) => can(m, 'questions') && (m.perms
 /** @param who {{ uid: string, me: object|null, isSuper: boolean }} */
 export function questionAbilities({ uid, me, isSuper }, q) {
   const see = isSuper || memberSeesQuestion(me, uid, q)
-  const edit = see && (isSuper || can(me, 'questions', 'edit') || q.askedBy === uid)
+  const edit = see && (isSuper || can(me, 'questions', 'edit') || (q.askedBy === uid && can(me, 'questions', 'create')))
   const answer = see && (isSuper || can(me, 'questions', 'edit') || q.answerFrom === uid)
   return { see, edit, answer, close: edit || answer, remove: see && (isSuper || can(me, 'questions', 'delete')) }
 }
+
+/**
+ * Being chosen to answer gives the right to answer, so people who can't edit
+ * questions can't choose themselves, or change who answered.
+ */
+export const mayChoose = ({ uid, me, isSuper }, answerFrom, q) => isSuper || can(me, 'questions', 'edit') || (answerFrom !== uid && (!q || q.status === 'open'))
 
 export const isLateQuestion = (q, today) => q.status === 'open' && !!q.dueDate && q.dueDate < today
 /** Open ones first, by date; then the newest answers. */

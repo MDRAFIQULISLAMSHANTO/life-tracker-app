@@ -35,7 +35,7 @@ function groupOf(by, t, status, nameOf, today) {
 }
 
 /** Changes person, priority or deadline of many tasks, one request each, and says what failed. */
-function BulkBar({ project, picked, people, onDone }) {
+function BulkBar({ project, picked, total, people, onAll, onDone }) {
   const { show } = useToast()
   const [field, setField] = useState('leadId')
   const [value, setValue] = useState('')
@@ -54,12 +54,13 @@ function BulkBar({ project, picked, people, onDone }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl p-3" style={{ background: 'var(--input-bg)' }}>
       <strong className="text-sm" style={{ color: 'var(--text-1)' }}>{picked.length} selected</strong>
+      {picked.length < total && <Button size="sm" variant="ghost" onClick={onAll}>Select all {total}</Button>}
       <Select aria-label="What to change" value={field} style={small} onChange={(e) => { setField(e.target.value); setValue(e.target.value === 'priority' ? 'normal' : '') }}>
-        <option value="leadId">Give to</option><option value="priority">Priority</option><option value="dueDate">Deadline</option>
+        <option value="leadId">Give to</option><option value="reviewerId">Reviewer</option><option value="priority">Priority</option><option value="dueDate">Deadline</option>
       </Select>
       {field === 'dueDate' ? <Input type="date" aria-label="New deadline" value={value} onChange={(e) => setValue(e.target.value)} style={small} /> : (
         <Select aria-label="New value" value={value} onChange={(e) => setValue(e.target.value)} style={small}>
-          {field === 'leadId' ? [<option key="" value="">Nobody</option>, ...people.filter((m) => can(m, 'tasks')).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)]
+          {['leadId', 'reviewerId'].includes(field) ? [<option key="" value="">Nobody</option>, ...people.filter((m) => can(m, 'tasks')).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)]
             : Object.entries(PRIORITY).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
         </Select>
       )}
@@ -194,7 +195,7 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
         {mayDelete && view === 'list' && <Button size="sm" variant="ghost" onClick={() => { setPicking(null); setShelf(shelf === 'trash' ? 'open' : 'trash') }}>{shelf === 'trash' ? 'Leave trash' : 'Trash'}</Button>}
         {manage && view === 'list' && shelf !== 'trash' && !picking && rows.length > 1 && <Button size="sm" variant="ghost" onClick={() => setPicking(new Set())}>Select</Button>}
       </div>
-      {picking && <BulkBar project={project} picked={picked} people={people} onDone={() => setPicking(null)} />}
+      {picking && <BulkBar project={project} picked={picked} total={rows.length} onAll={() => setPicking(new Set(rows.map((t) => t.id)))} people={people} onDone={() => setPicking(null)} />}
       {failed && <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>Tasks could not be loaded. Reload to try again.</p>}
       {!failed && !loading && rows.length === 0 && (view === 'list' || shelf === 'trash') && (
         <Card><p className="text-sm" style={{ color: 'var(--text-2)' }}>{shelf === 'trash' ? 'The trash is empty.' : search || only !== 'all' || person ? 'No task matches.' : mayAdd ? 'No tasks yet. Type the first one above.' : 'No tasks yet.'}</p></Card>

@@ -57,5 +57,5 @@ export function fileAbilities(who, f) {
   const { uid, me, isSuper } = who
   const boss = isBoss(who)
   const see = isSuper || (can(me, 'files') && (me.perms.files.scope === 'all' || f.addedBy === uid) && (!f.adminsOnly || boss))
-  return { see, edit: see && (isSuper || can(me, 'files', 'edit') || f.addedBy === uid), remove: see && (isSuper || can(me, 'files', 'delete')) }
+  return { see, edit: see && (isSuper || can(me, 'files', 'edit') || (f.addedBy === uid && can(me, 'files', 'create'))), remove: see && (isSuper || can(me, 'files', 'delete')) }
 }

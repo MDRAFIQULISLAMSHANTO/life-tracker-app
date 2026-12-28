@@ -1,6 +1,7 @@
 import { createHash } from 'crypto'
 import { ApiError, projectRoute } from '../../../lib/projectApi'
 import { recordActivity } from '../../../modules/history/record'
+import { planCode } from '../../../modules/people/code'
 import { rolePerms } from '../../../modules/people/permissions'
 import { checkProjectFields, datesError } from '../../../modules/project/fields'
 
@@ -19,8 +20,9 @@ export const POST = projectRoute(async ({ req, body, caller, db }) => {
   const ref = db.doc(`projects/${id}`)
   await db.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return
+    const code = (await planCode(tx, db, caller.uid))()
     tx.create(ref, project)
-    tx.create(ref.collection('members').doc(caller.uid), { name: caller.name, email: caller.email || '', role: 'owner', perms: rolePerms('owner'), status: 'active', version: 1, joinedAt: now })
+    tx.create(ref.collection('members').doc(caller.uid), { name: caller.name, code, email: caller.email || '', role: 'owner', perms: rolePerms('owner'), status: 'active', version: 1, joinedAt: now })
     recordActivity(tx, ref, { caller, area: 'project', action: 'created', itemType: 'project', itemId: id, itemName: project.name })
   })
   return { id }

@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 import { ApiError, openProject, projectRoute, requireAccess, requireLive } from '../../../../../lib/projectApi'
 import { notifyGrouped } from '../../../../../modules/alerts/server'
 import { recordActivity } from '../../../../../modules/history/record'
-import { EMPTY_QUESTION, checkQuestionFields, questionVisibleTo } from '../../../../../modules/questions/model'
+import { EMPTY_QUESTION, checkQuestionFields, mayChoose, questionVisibleTo } from '../../../../../modules/questions/model'
 import { countOpen, requireLinks, shortText } from '../../../../../modules/questions/server'
 
 /** Ask a question: { fields }. Only the text is needed. */
@@ -16,6 +16,7 @@ export const POST = projectRoute(async ({ req, params, body, caller, db }) => {
     const ctx = await openProject(tx, db, params.id, caller)
     requireAccess(ctx, 'questions', 'create')
     requireLive(ctx.project)
+    if (value.answerFrom && !mayChoose({ uid: caller.uid, me: ctx.actor, isSuper: ctx.isSuper }, value.answerFrom)) throw new ApiError(403, 'You can’t choose yourself to answer.')
     const ref = ctx.ref.collection('questions').doc(id)
     if ((await tx.get(ref)).exists) return { id }
     const now = new Date().toISOString()

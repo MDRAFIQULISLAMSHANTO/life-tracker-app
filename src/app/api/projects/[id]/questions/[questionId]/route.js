@@ -1,7 +1,7 @@
 import { ApiError, projectRoute, requireVersion } from '../../../../../../lib/projectApi'
 import { notifyGrouped } from '../../../../../../modules/alerts/server'
 import { diff } from '../../../../../../modules/history/record'
-import { Q_STATUS, answerError, checkQuestionFields, memberSeesQuestion } from '../../../../../../modules/questions/model'
+import { Q_STATUS, answerError, checkQuestionFields, mayChoose, memberSeesQuestion } from '../../../../../../modules/questions/model'
 import { openQuestion, requireLinks, saveQuestion, shortText } from '../../../../../../modules/questions/server'
 
 const deny = () => { throw new ApiError(403, 'You don’t have access to do that.') }
@@ -37,6 +37,7 @@ export const PATCH = projectRoute(async ({ params, body, caller, db }) => {
       if (!changed.length) return { same: true }
       const next = { ...q, ...value }
       const touched = (k) => changed.some((c) => c.field === k)
+      if (touched('answerFrom') && !mayChoose({ uid: caller.uid, me: ctx.actor, isSuper: ctx.isSuper }, next.answerFrom, q)) throw new ApiError(403, 'You can’t choose who answers this question.')
       const people = await requireLinks(tx, ctx.ref, next, { person: touched('answerFrom'), tasks: touched('taskIds') })
       const before = touched('answerFrom') && q.answerFrom ? (await tx.get(ctx.ref.collection('members').doc(q.answerFrom))).data()?.name : ''
       const words = changed.map((c) => {
