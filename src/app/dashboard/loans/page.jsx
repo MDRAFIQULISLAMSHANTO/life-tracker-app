@@ -46,9 +46,76 @@ const COPY = {
   },
 }
 
+/** Paid installments and repayments of one loan, each editable in place. */
+function RepaymentList({ loan, currency, onUpdate, onDelete }) {
+  const [editId, setEditId] = useState(null)
+  const [draft, setDraft] = useState({ amount: '', date: '', note: '' })
+  const [error, setError] = useState('')
+  const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }))
+
+  const startEdit = (r) => {
+    setEditId(r.id); setError('')
+    setDraft({ amount: String(r.amount ?? ''), date: r.date || today(), note: r.note || '' })
+  }
+
+  const save = (e) => {
+    e.preventDefault()
+    const result = onUpdate(loan.id, editId, draft)
+    if (!result.ok) { setError(result.error || 'Unable to save.'); return }
+    setEditId(null)
+  }
+
+  if (!loan.repayments?.length) return null
+
+  return (
+    <div className="space-y-1.5">
+      {loan.repayments.map((r) => (editId === r.id ? (
+        <form key={r.id} onSubmit={save} className="rounded-xl p-3" style={{ background: 'var(--input-bg)', border: '1px solid var(--accent)' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="number" value={draft.amount} onChange={set('amount')} min="0" step="0.01" required
+              aria-label="Repayment amount" placeholder="Amount" className="glass-input min-h-[40px]" inputMode="decimal" autoFocus />
+            <input type="date" value={draft.date} onChange={set('date')} required aria-label="Repayment date" className="glass-input min-h-[40px]" />
+            <input type="text" value={draft.note} onChange={set('note')} aria-label="Repayment note" placeholder="Note (optional)" className="glass-input min-h-[40px]" />
+          </div>
+          {error && <p className="text-xs font-semibold mt-2" style={{ color: 'var(--danger)' }}>{error}</p>}
+          <div className="flex items-center justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setEditId(null)}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-opacity hover:opacity-70"
+              style={{ border: '1px solid var(--card-border)', color: 'var(--text-2)' }}>
+              Cancel
+            </button>
+            <button type="submit" className="accent-btn px-4 py-1.5 text-xs flex items-center gap-1.5">
+              <Save className="w-3.5 h-3.5" /> Save repayment
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div key={r.id} className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg"
+          style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="font-bold tabular-nums" style={{ color: 'var(--text-1)' }}>{formatCurrency(Number(r.amount || 0), currency)}</span>
+            <span style={{ color: 'var(--text-3)' }}>{r.date}</span>
+            {r.note && <span className="truncate" style={{ color: 'var(--text-3)' }}>· {r.note}</span>}
+          </span>
+          <span className="flex items-center gap-1 shrink-0">
+            <button type="button" onClick={() => startEdit(r)}
+              className="p-1.5 rounded-md transition-opacity hover:opacity-70" style={{ color: 'var(--text-2)' }} aria-label="Edit repayment">
+              <Edit3 className="w-3.5 h-3.5" />
+            </button>
+            <button type="button" onClick={() => onDelete(loan.id, r.id)}
+              className="p-1.5 rounded-md transition-opacity hover:opacity-70" style={{ color: 'var(--danger)' }} aria-label="Delete repayment">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </span>
+        </div>
+      )))}
+    </div>
+  )
+}
+
 export default function LoansPage() {
   const { user, loading } = useAuth()
-  const { currency, ledgerMonthKey, loans, upsertLoan, deleteLoan, addRepayment, deleteRepayment } = useFinance()
+  const { currency, ledgerMonthKey, loans, upsertLoan, deleteLoan, addRepayment, updateRepayment, deleteRepayment } = useFinance()
 
   const [editingId, setEditingId] = useState(null)
   const [direction, setDirection] = useState('borrowed')
@@ -168,6 +235,7 @@ export default function LoansPage() {
   }
 
   const c = COPY[direction]
+  const editingLoan = editingId ? loans.find((l) => l.id === editingId) : null
 
   return (
     <div className="space-y-6 pb-24">
@@ -413,6 +481,14 @@ export default function LoansPage() {
             </button>
           </div>
         </form>
+
+        {/* Loans from other months aren't in the list below, so their payments are editable here too */}
+        {editingLoan?.repayments?.length > 0 && (
+          <div className="mt-6">
+            <p className={labelCls} style={labelStyle}>Paid installments &amp; repayments</p>
+            <RepaymentList key={editingLoan.id} loan={editingLoan} currency={currency} onUpdate={updateRepayment} onDelete={deleteRepayment} />
+          </div>
+        )}
       </div>
 
       {/* Loan List */}
@@ -513,24 +589,7 @@ export default function LoansPage() {
                   </div>
 
                   {/* Existing repayments */}
-                  {(l.repayments || []).length > 0 && (
-                    <div className="space-y-1.5">
-                      {l.repayments.map((r) => (
-                        <div key={r.id} className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg"
-                          style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
-                          <span className="flex items-center gap-2 min-w-0">
-                            <span className="font-bold tabular-nums" style={{ color: 'var(--text-1)' }}>{formatCurrency(Number(r.amount || 0), currency)}</span>
-                            <span style={{ color: 'var(--text-3)' }}>{r.date}</span>
-                            {r.note && <span className="truncate" style={{ color: 'var(--text-3)' }}>· {r.note}</span>}
-                          </span>
-                          <button type="button" onClick={() => deleteRepayment(l.id, r.id)}
-                            className="shrink-0 p-1 rounded-md transition-opacity hover:opacity-70" style={{ color: 'var(--danger)' }} aria-label="Delete repayment">
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <RepaymentList loan={l} currency={currency} onUpdate={updateRepayment} onDelete={deleteRepayment} />
 
                   {/* Inline add-repayment form */}
                   {repayFor === l.id && (

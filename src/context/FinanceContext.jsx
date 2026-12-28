@@ -1531,6 +1531,39 @@ export function FinanceProvider({ children }) {
       return { ok: true }
     }
 
+    /**
+     * Correct a repayment that is already recorded, including an auto
+     * installment. `autoMonth` is kept, so the month still counts as posted and
+     * the plan never posts it again.
+     */
+    const updateRepayment = (loanId, repaymentId, { amount, date, note } = {}) => {
+      const loan = state.loans.find((l) => l.id === loanId)
+      const existing = loan?.repayments?.find((r) => r.id === repaymentId)
+      if (!existing) return { ok: false, error: 'That repayment no longer exists.' }
+      const num = Math.round(Number(amount) * 100) / 100
+      if (!Number.isFinite(num) || num <= 0) return { ok: false, error: 'Repayment must be > 0.' }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { ok: false, error: 'Pick a date.' }
+      const max = Math.round((loanOutstanding(loan) + Number(existing.amount || 0)) * 100) / 100
+      if (num > max + 0.001) return { ok: false, error: `Repayments would exceed the loan. The most this one can be is ${max}.` }
+      setState((prev) => {
+        const target = prev.loans.find((l) => l.id === loanId)
+        if (!target) return prev
+        const newLoan = {
+          ...target,
+          repayments: (target.repayments || []).map((r) =>
+            r.id === repaymentId ? { ...r, amount: num, date, note: String(note || '').trim() } : r
+          ),
+        }
+        const otherTx = prev.transactions.filter((t) => t.sourceLoanId !== loanId)
+        return {
+          ...prev,
+          loans: prev.loans.map((l) => (l.id === loanId ? newLoan : l)),
+          transactions: [...buildLoanTransactions(newLoan, prev.accounts[0]?.id ?? null), ...otherTx],
+        }
+      })
+      return { ok: true }
+    }
+
     const deleteRepayment = (loanId, repaymentId) => {
       setState((prev) => {
         const target = prev.loans.find((l) => l.id === loanId)
@@ -1725,6 +1758,7 @@ export function FinanceProvider({ children }) {
       loanInstallmentsDue,
       runAutoLoanInstallments,
       addRepayment,
+      updateRepayment,
       deleteRepayment,
       deleteLoan,
       resetFinanceDataForMonth,
