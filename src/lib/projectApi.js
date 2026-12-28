@@ -17,9 +17,14 @@ export class ApiError extends Error {
 }
 
 export function projectRoute(handler) {
+  const run = apiRoute(handler)
+  return async (req, ctx) => (TEAM_ENABLED ? run(req, ctx) : Response.json({ error: 'Not found.' }, { status: 404 }))
+}
+
+/** The same, for routes that don't depend on team projects being on. */
+export function apiRoute(handler) {
   return async (req, { params } = {}) => {
-    if (!TEAM_ENABLED) return Response.json({ error: 'Not found.' }, { status: 404 })
-    if (!isAdminConfigured()) return Response.json({ error: 'Team projects are unavailable: the server is missing its credentials.' }, { status: 500 })
+    if (!isAdminConfigured()) return Response.json({ error: 'This is unavailable: the server is missing its credentials.' }, { status: 500 })
     try {
       const caller = await verifyBearer(req)
       if (!caller) throw new ApiError(401, 'Sign in first.')
@@ -34,7 +39,7 @@ export function projectRoute(handler) {
       return Response.json({ ok: true, ...out }, { headers: { 'Cache-Control': 'no-store' } })
     } catch (e) {
       if (e instanceof ApiError) return Response.json({ error: e.message, ...e.extra }, { status: e.status })
-      console.error('[projects]', req.method, new URL(req.url).pathname, e?.message || e)
+      console.error('[api]', req.method, new URL(req.url).pathname, e?.message || e)
       return Response.json({ error: 'Something went wrong. Nothing was changed. Please try again.' }, { status: 500 })
     }
   }

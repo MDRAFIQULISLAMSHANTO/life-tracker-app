@@ -22,7 +22,7 @@ export const MODULES = [
         { icon: 'goals', label: 'Goals', path: '/dashboard/goals' },
       ] },
     ],
-    extra: ['/dashboard/trackers', '/dashboard/settings', '/dashboard/admin'],
+    extra: ['/dashboard/notifications', '/dashboard/trackers', '/dashboard/settings', '/dashboard/admin'],
   },
   {
     id: 'accounting',

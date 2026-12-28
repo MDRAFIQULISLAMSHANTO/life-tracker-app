@@ -12,6 +12,7 @@ import { PrivacyProvider } from '../../context/PrivacyContext'
 import { GrowthProvider } from '../../context/GrowthContext'
 import { WorkProvider } from '../../context/WorkContext'
 import { TeamProjectsProvider } from '../../modules/project/TeamProjectsContext'
+import { AlertsProvider } from '../../modules/alerts/AlertsContext'
 import { takeInvite } from '../../modules/people/pendingInvite'
 import { useAuth } from '../../context/AuthContext'
 import { useRouter } from 'next/navigation'
@@ -45,6 +46,7 @@ export default function DashboardLayout({ children }) {
       <GrowthProvider>
         <WorkProvider>
         <TeamProjectsProvider>
+        <AlertsProvider>
         {/* Shared live content (daily quote + study library) — dashboard only,
             so the marketing pages don't open Firestore listeners. */}
         <ContentProvider>
@@ -76,6 +78,7 @@ export default function DashboardLayout({ children }) {
         </QuickAddProvider>
         </PrivacyProvider>
         </ContentProvider>
+        </AlertsProvider>
         </TeamProjectsProvider>
         </WorkProvider>
       </GrowthProvider>

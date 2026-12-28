@@ -1,4 +1,6 @@
 import { ApiError, openProject, projectRoute, requireAccess, requireLive } from '../../../../../lib/projectApi'
+import { sendEmail, emailReady } from '../../../../../lib/email'
+import { takeEmailSlot } from '../../../../../modules/alerts/server'
 import { recordActivity } from '../../../../../modules/history/record'
 import { INVITE_DAYS, inviteRef, isInviteId, newInviteToken } from '../../../../../modules/people/invites'
 import { ROLES, memberChangeError, normalizePerms, outranks, rolePerms } from '../../../../../modules/people/permissions'
@@ -13,14 +15,14 @@ export const GET = projectRoute(async ({ params, caller, db }) => db.runTransact
   return { invites: snap.docs.map((d) => { const i = d.data(); return { id: d.id, email: i.email, role: i.role, expiresAt: i.expiresAt, expired: i.expiresAt < now } }) }
 }))
 
-/** Invite by email. Returns the token once: the app turns it into a link to copy. */
+/** Invite by email. Returns the token once, for a link to copy, and says whether Livio emailed it too. */
 export const POST = projectRoute(async ({ params, body, caller, db }) => {
   const email = String(body.email || '').trim().toLowerCase()
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, 'Enter a full email address.')
   const role = String(body.role || '')
   const perms = body.perms ? normalizePerms(body.perms) : rolePerms(role)
   const token = newInviteToken()
-  await db.runTransaction(async (tx) => {
+  const projectName = await db.runTransaction(async (tx) => {
     const ctx = await openProject(tx, db, params.id, caller)
     const denied = memberChangeError({ actor: ctx.actor, isSuper: ctx.isSuper, role, perms })
     if (denied) throw new ApiError(403, denied)
@@ -38,8 +40,15 @@ export const POST = projectRoute(async ({ params, body, caller, db }) => {
       createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + INVITE_DAYS * 86400000).toISOString(),
     })
     recordActivity(tx, ctx.ref, { caller, area: 'members', action: 'invited', itemType: 'invite', itemId: '', itemName: email, changes: [{ field: 'role', before: '', after: ROLES[role].label }] })
+    return ctx.project.name
   })
-  return { token }
+  const emailed = emailReady() && await takeEmailSlot(db, caller.uid).catch(() => false) && await sendEmail({
+    to: email, subject: `${caller.name} invited you to ${projectName}`,
+    intro: `${caller.name} invited you to join “${projectName}” on Livio as ${ROLES[role].label}. The link works once, for this email address, for ${INVITE_DAYS} days.`,
+    action: { label: 'Open the invite', path: `/invite/${token}` },
+    footer: 'If you don’t know this person, you can ignore this email.',
+  })
+  return { token, emailed }
 })
 
 export const DELETE = projectRoute(async ({ params, body, caller, db }) => db.runTransaction(async (tx) => {

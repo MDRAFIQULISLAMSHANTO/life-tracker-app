@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { createServer } from 'node:http'
+import { sendDailySummaries } from '../src/modules/alerts/dailySummary.js'
 import { purgeTrash } from '../src/modules/project/purge.js'
 import { BASE, PROJECT, join, newProject, person, verify } from './helpers.mjs'
 
@@ -177,4 +179,67 @@ test('the daily clean-up erases only projects trashed over 30 days ago', async (
   await db.doc(`projects/${live}`).update({ trashed: true, purging: true })
   assert.equal((await a.call('PATCH', `/projects/${live}`, { version: 1, restore: true })).status, 404, 'half-erased projects stay gone')
   assert.equal((await purgeTrash(db)).erased, 1, 'an interrupted run is finished later')
+})
+
+// Stands in for the mail service (EMAIL_API_URL in run.mjs).
+const mails = []
+const catcher = createServer((req, res) => {
+  let text = ''
+  req.on('data', (c) => { text += c }).on('end', () => { mails.push(JSON.parse(text)); res.end('{}') })
+}).listen(3199, '127.0.0.1')
+catcher.unref()
+const mailTo = (p) => mails.filter((m) => m.to[0] === p.email.toLowerCase())
+const alerts = async (p) => (await db.collection(`users/${p.uid}/notifications`).get()).docs.map((d) => d.data().title)
+
+test('invites are emailed; news reaches the right person in the app and by email', async () => {
+  const [a, b, c] = await Promise.all(['<b>Own</b>', 'Bea', 'Cy'].map((n) => person(n, { email: `${crypto.randomUUID()}@test.dev` })))
+  const id = await newProject(a, { name: 'Site & <i>co</i>' })
+  const { token, emailed } = await a.call('POST', `/projects/${id}/invites`, { email: b.email, role: 'developer' })
+  assert.equal(emailed, true)
+  assert.match(mailTo(b)[0].text, new RegExp(`/invite/${token}`))
+  assert.doesNotMatch(mailTo(b)[0].html, /<b>Own|<i>co/)
+  assert.equal((await b.call('POST', '/invites/accept', { token, action: 'accept' })).status, 200)
+  assert.deepEqual(await alerts(a), ['Bea joined Site & <i>co</i>'])
+  assert.deepEqual(await alerts(b), [], 'no alert for your own action')
+  assert.equal(mailTo(a).length, 1)
+  await join(a, id, c, 'viewer')
+
+  assert.equal((await b.call('PATCH', '/notifications/settings', { team: false })).status, 200)
+  assert.equal((await a.call('PATCH', `/projects/${id}/members/${b.uid}`, { role: 'manager', version: 1 })).status, 200)
+  assert.equal((await a.call('DELETE', `/projects/${id}/members/${b.uid}`)).status, 200)
+  assert.equal((await alerts(b)).length, 2)
+  assert.equal(mailTo(b).length, 1, 'turned off: no email')
+  assert.equal((await c.call('DELETE', `/projects/${id}/members/${c.uid}`)).status, 200)
+  assert.ok((await alerts(a)).some((t) => t.startsWith('Cy left')))
+})
+test('email settings: confirmed addresses only, and a daily cap', async () => {
+  const [a, b] = [await person('Ann'), await person('Bo', { verified: false })]
+  assert.deepEqual({ ...(await a.call('GET', '/notifications/settings')), status: 0 }, { status: 0, ok: true, ready: true, verified: true, daily: false, team: true })
+  assert.equal((await b.call('PATCH', '/notifications/settings', { daily: true, timeZone: 'Asia/Dhaka' })).status, 403)
+  assert.equal((await b.call('POST', '/notifications/settings', {})).status, 403)
+  assert.equal((await a.call('PATCH', '/notifications/settings', { sentCount: 0 })).status, 400)
+  assert.equal((await a.call('POST', '/notifications/settings', {})).status, 200)
+  assert.equal(mailTo(a).length, 1)
+  await db.doc(`emailPrefs/${a.uid}`).set({ sentCount: 30 }, { merge: true })
+  assert.equal((await a.call('POST', '/notifications/settings', {})).status, 429)
+  assert.equal((await a.call('DELETE', '/account')).status, 200)
+  assert.equal(await get(`emailPrefs/${a.uid}`), undefined)
+})
+test('the morning summary goes once a day, only to people who asked and have something due', async () => {
+  const people = await Promise.all(['On', 'Off', 'Empty'].map((n) => person(n)))
+  const [on, off, empty] = people
+  const now = new Date('2027-03-10T01:00:00Z')
+  const payload = { tasks: [{ id: 't', title: 'Call bank', dueDate: '2027-03-09', completed: false }] }
+  await Promise.all([on, off].map((p) => db.doc(`users/${p.uid}/liver/dashboardToday`).set({ payload })))
+  for (const p of [on, empty]) assert.equal((await p.call('PATCH', '/notifications/settings', { daily: true, timeZone: 'Asia/Dhaka' })).status, 200)
+  const sent = []
+  let works = false
+  const run = () => sendDailySummaries(db, { now, verifiedEmail: async (uid) => people.find((p) => p.uid === uid)?.email, sendEmail: async (m) => { sent.push(m); return works } })
+  assert.equal((await run()).failed, 1)
+  works = true
+  assert.equal((await run()).sent, 1, 'a failed one is tried again')
+  assert.equal((await run()).sent, 0)
+  assert.deepEqual([...new Set(sent.map((m) => m.to))], [on.email])
+  assert.match(sent[1].items[0].text, /Call bank was due 1 day ago/)
+  assert.deepEqual((await get(`users/${on.uid}/liver/dashboardToday`)).payload, payload)
 })

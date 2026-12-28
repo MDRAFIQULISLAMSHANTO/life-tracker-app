@@ -12,7 +12,7 @@ These win over the plan below where they differ.
 8. **One `role` per member** (owner, admin, manager, developer, viewer, client). The level follows from it. Only the owner or a superuser can add or change an admin.
 9. **Invoices are sent by the user**, by WhatsApp or email. Livio sends no invoice emails.
 
-**Switch:** `NEXT_PUBLIC_TEAM_PROJECTS=1` turns team projects on. **Status:** Steps 0 and 1 are built. **Trash:** a daily job (`vercel.json`, `src/app/api/cron/purge-trash`) erases projects trashed over 30 days ago. **Phone accounts** can add an email in Settings or on an invite, but no page offers phone login yet (`PhoneLogin.jsx` is unused). **Tests:** `npm test`, and `npm run test:team` (needs Java 21).
+**Switch:** `NEXT_PUBLIC_TEAM_PROJECTS=1` turns team projects on. **Status:** Steps 0 and 1 are built. **Trash:** a daily job (`vercel.json`, `src/app/api/cron/purge-trash`) erases projects trashed over 30 days ago. **Phone accounts** can add an email in Settings or on an invite, but no page offers phone login yet (`PhoneLogin.jsx` is unused). **Alerts:** the bell and `/dashboard/notifications` show what is due (worked out in `src/modules/alerts/dueItems.js`) and news from team projects. **Email** goes through Resend and stays off until `RESEND_API_KEY` and `EMAIL_FROM` are set in Vercel: invites, team project news, and a morning summary people turn on in Settings (`src/app/api/cron/daily-summary`). **Tests:** `npm test`, and `npm run test:team` (needs Java 21).
 
 ---
 

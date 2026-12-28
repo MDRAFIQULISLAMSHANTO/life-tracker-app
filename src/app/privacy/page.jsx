@@ -61,6 +61,12 @@ export default function PrivacyPage() {
           Reminder notifications are generated on your device by the app’s service worker. Reminder
           content is never sent to a server.
         </p>
+        <p>
+          Emails are sent through Resend, an email service. If you turn on the morning summary in
+          Settings, our server reads your records once a day and emails you the names and dates of
+          what is due, never amounts. If someone invites you to a shared project, we use the address
+          they typed to send the invite.
+        </p>
 
         <h2>Deleting your data</h2>
         <p>

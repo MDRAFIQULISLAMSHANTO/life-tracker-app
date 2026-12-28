@@ -89,6 +89,8 @@ test('superusers open every project but no personal data', async () => {
 })
 test('invites, other superuser records and unbuilt areas are closed', async () => {
   await assertFails(getDoc(doc(as('own'), 'invites', 'x')))
+  await assertFails(getDoc(doc(as('own'), 'emailPrefs', 'own')))
+  await assertFails(getDoc(doc(as('boss'), 'users', 'own', 'notifications', 'x')))
   await assertFails(getDoc(doc(as('own'), 'superusers', 'boss')))
   await assertFails(getDocs(collection(as('own'), 'projects', P, 'costs')))
 })

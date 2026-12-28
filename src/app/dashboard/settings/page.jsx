@@ -3,6 +3,8 @@
 import { useState, useMemo, useEffect } from 'react'
 import { User, Wallet, RotateCcw, CalendarRange, Settings2, Smartphone, Download, CheckCircle2, CreditCard, Bell, LogOut, Palette, Database, FlaskConical, AlertTriangle, FileJson, FileSpreadsheet, Trash2 } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
+import { useTheme } from '../../../context/ThemeContext'
+import { Button } from '../../../components/ui'
 import AddEmail from '../../../components/auth/AddEmail'
 import { useRouter } from 'next/navigation'
 import { useFinance } from '../../../context/FinanceContext'
@@ -13,6 +15,7 @@ import { downloadAccountExport, downloadTransactionsCsv } from '../../../lib/exp
 import CategoryManager from '../../../components/finance/CategoryManager'
 import { LEATHER_THEMES } from '../../../components/dashboard/WalletCard'
 import AccountManager from '../../../components/finance/AccountManager'
+import EmailSettings from '../../../components/settings/EmailSettings'
 import NotificationSettings from '../../../components/settings/NotificationSettings'
 import { CURRENCY_OPTIONS } from '../../../utils/currencyOptions'
 
@@ -122,6 +125,7 @@ function LogoutButton() {
 
 export default function SettingsPage() {
   const { user, loading, logout } = useAuth()
+  const { theme, toggleTheme } = useTheme()
   const router = useRouter()
   const { currency, setCurrency, accounts, addAccount, renameAccount, deleteAccount, updateAccountBalance, updateAccountCredit, expenseCategories, incomeCategories, otherCategories, addCategory, removeCategory, resetFinanceDataForMonth, resetAllFinanceToEmpty, loadDemoData } = useFinance()
   const { resetDashboardForMonth, loadDemoAgenda, events, tasks, notes } = useDashboardToday()
@@ -204,17 +208,18 @@ export default function SettingsPage() {
         <InstallAppSection />
 
         {/* Notifications */}
-        <section className={sectionClass} style={{ borderTop: '1px solid var(--card-border)' }}>
+        <section id="notifications" className={sectionClass} style={{ borderTop: '1px solid var(--card-border)' }}>
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(var(--accent-rgb),0.1)' }}>
               <Bell className="w-5 h-5" style={{ color: 'var(--accent)' }} />
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold" style={{ color: 'var(--text-1)' }}>Notifications</h2>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-2)' }}>Reminder alerts for today's tasks</p>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-2)' }}>Reminders on this device, and emails</p>
             </div>
           </div>
           <NotificationSettings />
+          <EmailSettings />
         </section>
 
         {/* Profile */}
@@ -327,6 +332,10 @@ export default function SettingsPage() {
 
         {/* Wallet Cover — leather theme picker */}
         <section className={sectionClass} style={{ borderTop: '1px solid var(--card-border)' }}>
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <h2 className="text-lg sm:text-xl font-extrabold" style={{ color: 'var(--text-1)' }}>Dark mode</h2>
+            <Button size="sm" variant="secondary" onClick={toggleTheme}>{theme === 'dark' ? 'Turn off' : 'Turn on'}</Button>
+          </div>
           <div className="flex items-center gap-3 mb-5">
             <div className="w-10 h-10 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(var(--accent-rgb),0.1)' }}>
               <Palette className="w-5 h-5" style={{ color: 'var(--accent)' }} />

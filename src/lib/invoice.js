@@ -2,7 +2,7 @@
  * Invoice maths and shapes. Pure: used by the app, the share API and the
  * public invoice page, so all three always agree on a total.
  */
-import { getCurrencySymbol } from '../utils/formatters'
+import { getCurrencySymbol } from '../utils/formatters.js'
 
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')

@@ -58,6 +58,7 @@ export async function DELETE(req) {
       for (const d of invites.docs) await d.ref.delete()
     }
     await db.doc(`superusers/${uid}`).delete()
+    await db.doc(`emailPrefs/${uid}`).delete()
 
     // Everything the app writes for a user lives under users/{uid}.
     await db.recursiveDelete(db.doc(`users/${uid}`))

@@ -1,6 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { ApiError, isSuperuser, projectRoute, requireLive } from '../../../../lib/projectApi'
 import { verifiedEmail } from '../../../../lib/firebaseAdmin'
+import { emailAlert, notify } from '../../../../modules/alerts/server'
 import { recordActivity } from '../../../../modules/history/record'
 import { inviteRef } from '../../../../modules/people/invites'
 import { ROLES, memberChangeError } from '../../../../modules/people/permissions'
@@ -12,7 +13,7 @@ export const POST = projectRoute(async ({ body, caller, db }) => {
   // Asked of Firebase now, not read from the sign-in token, which can be an hour old.
   const email = await verifiedEmail(caller.uid)
 
-  return db.runTransaction(async (tx) => {
+  const { told, alert, ...result } = await db.runTransaction(async (tx) => {
     const ref = inviteRef(db, token)
     const invite = (await tx.get(ref)).data()
     if (!invite) throw new ApiError(404, 'This invite link is not valid.')
@@ -35,7 +36,10 @@ export const POST = projectRoute(async ({ body, caller, db }) => {
     if (action === 'decline') {
       tx.update(ref, { status: 'declined', closedAt: now })
       recordActivity(tx, projectRef, { ...item, action: 'declined the invite for', itemName: invite.email })
-      return {}
+      const news = { title: `${invite.email} declined your invite to ${projectSnap.data().name}`, url: `/dashboard/projects/${invite.projectId}` }
+      const inviterIn = inviterSnap.data()?.status === 'active' ? [invite.invitedBy] : []
+      notify(tx, db, inviterIn, news)
+      return { told: inviterIn, alert: news }
     }
     if (memberSnap.data()?.status === 'active') throw new ApiError(409, 'You are already in this project.', { projectId: invite.projectId })
     // The inviter must still be allowed to give this access; they may have been removed since.
@@ -47,6 +51,10 @@ export const POST = projectRoute(async ({ body, caller, db }) => {
     tx.set(memberRef, { name: caller.name, email: invite.email, role: invite.role, perms: invite.perms, status: 'active', version: (memberSnap.data()?.version || 0) + 1, joinedAt: now })
     tx.update(projectRef, { memberIds: FieldValue.arrayUnion(caller.uid) })
     recordActivity(tx, projectRef, { ...item, itemName: '', action: 'joined the project', changes: [{ field: 'role', before: '', after: ROLES[invite.role].label }] })
-    return { projectId: invite.projectId }
+    const news = { title: `${caller.name} joined ${projectSnap.data().name}`, url: `/dashboard/projects/${invite.projectId}` }
+    notify(tx, db, [invite.invitedBy], news)
+    return { projectId: invite.projectId, told: [invite.invitedBy], alert: news }
   })
+  if (alert) await emailAlert(db, caller.uid, told, alert)
+  return result
 })

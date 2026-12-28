@@ -3,9 +3,13 @@
   "functions": {
     "src/app/api/cron/purge-trash/route.js": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/cron/daily-summary/route.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
-    "purge-trash": { "schedule": "0 21 * * *", "function": "api/cron/purge-trash" }
+    "purge-trash": { "schedule": "0 21 * * *", "function": "api/cron/purge-trash" },
+    "daily-summary": { "schedule": "0 1 * * *", "function": "api/cron/daily-summary" }
   }
 }

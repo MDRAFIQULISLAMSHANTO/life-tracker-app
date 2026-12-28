@@ -8,6 +8,7 @@ import { getCurrencySymbol } from '../../utils/formatters'
 import { useQuickAdd } from '../../context/QuickAddContext'
 import { useTheme } from '../../context/ThemeContext'
 import { moduleFor } from '../../lib/modules'
+import Bell from '../../modules/alerts/Bell'
 import Logo from '../common/Logo'
 
 function TopBar({ onMenuClick }) {
@@ -78,7 +79,7 @@ function TopBar({ onMenuClick }) {
           </div>}
           {showMonth && !isCurrentMonth && today && (
             <button type="button" onClick={() => setLedgerMonthKey(today.slice(0, 7))}
-              className="flex-shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold"
+              className="hidden flex-shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold min-[380px]:block"
               style={{ background: 'rgba(var(--accent-rgb),0.1)', color: 'var(--accent)' }}>
               Today
             </button>
@@ -115,10 +116,12 @@ function TopBar({ onMenuClick }) {
             <LayoutDashboard className="w-4 h-4" />
           </button>
 
-          {/* Theme toggle */}
+          <Bell />
+
+          {/* Theme toggle: in Settings on phones, where this row has no room for it */}
           <button
             onClick={toggleTheme}
-            className="flex items-center justify-center w-9 h-9 rounded-xl transition-all"
+            className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl transition-all"
             style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-2)' }}
             aria-label="Toggle theme"
           >

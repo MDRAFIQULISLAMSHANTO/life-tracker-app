@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test tests/permissions.test.mjs",
+    "test": "node --test tests/permissions.test.mjs tests/alerts.test.mjs",
     "test:team": "npx --yes firebase-tools@15 emulators:exec --project demo-livio --only auth,firestore \"node tests/run.mjs\"",
     "clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\""
   },

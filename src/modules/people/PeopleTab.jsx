@@ -16,6 +16,7 @@ function InviteSheet({ project, allowAdmin, onClose, onDone }) {
   const [email, setEmail] = useState('')
   const [access, setAccess] = useState({ role: 'developer', perms: rolePerms('developer') })
   const [link, setLink] = useState('')
+  const [emailed, setEmailed] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const { show } = useToast()
@@ -23,8 +24,9 @@ function InviteSheet({ project, allowAdmin, onClose, onDone }) {
     e.preventDefault()
     setBusy(true); setError('')
     try {
-      const { token } = await teamApi('POST', `/projects/${project.id}/invites`, { email, ...access })
+      const { token, emailed: sent } = await teamApi('POST', `/projects/${project.id}/invites`, { email, ...access })
       setLink(`${window.location.origin}/invite/${token}`)
+      setEmailed(sent)
       onDone()
     } catch (err) { setError(err.message) }
     setBusy(false)
@@ -33,10 +35,10 @@ function InviteSheet({ project, allowAdmin, onClose, onDone }) {
     try { await navigator.clipboard.writeText(link); show('Link copied') } catch { setError('Copying is blocked here. Select the link and copy it.') }
   }
   return (
-    <Sheet open onClose={onClose} title={link ? 'Send this link' : 'Invite someone'}>
+    <Sheet open onClose={onClose} title={link ? (emailed ? 'Invite sent' : 'Send this link') : 'Invite someone'}>
       {link ? (
         <div className="flex flex-col gap-3.5">
-          <p className="text-sm" style={{ color: 'var(--text-1)' }}>Send it to <strong className="break-all">{email.trim()}</strong> yourself. It works once, only for that address, for 14 days. You can’t see it again after you close this.</p>
+          <p className="text-sm" style={{ color: 'var(--text-1)' }}>{emailed ? 'We emailed this link to' : 'Send it yourself to'} <strong className="break-all">{email.trim()}</strong>. {emailed && 'You can also share it yourself. '}It works once, only for that address, for 14 days. You can’t see it again after you close this.</p>
           <Input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
           <Alert>{error}</Alert>
           <Button size="lg" full onClick={copy}><Copy className="h-4 w-4" /> Copy link</Button>
@@ -46,7 +48,7 @@ function InviteSheet({ project, allowAdmin, onClose, onDone }) {
           <Field label="Email" htmlFor="iv-email" hint="They need to sign in to Livio with this address."><Input id="iv-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
           <AccessFields {...access} onChange={setAccess} allowAdmin={allowAdmin} />
           <Alert>{error}</Alert>
-          <Button type="submit" size="lg" full disabled={busy}>{busy ? 'Creating…' : 'Create invite link'}</Button>
+          <Button type="submit" size="lg" full disabled={busy}>{busy ? 'Creating…' : 'Create invite'}</Button>
         </form>
       )}
     </Sheet>
