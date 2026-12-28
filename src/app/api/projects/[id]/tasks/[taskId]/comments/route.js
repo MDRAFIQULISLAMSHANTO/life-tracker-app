@@ -1,6 +1,6 @@
 import { ApiError, projectRoute } from '../../../../../../../lib/projectApi'
 import { notifyGrouped } from '../../../../../../../modules/alerts/server'
-import { logTask, newComment, openTask, readPeople, requirePeople } from '../../../../../../../modules/tasks/server'
+import { hearers, logTask, newComment, openTask, readPeople, requirePeople } from '../../../../../../../modules/tasks/server'
 
 const ID = /^[\w-]{1,60}$/
 const UID = /^[\w-]{1,128}$/
@@ -24,12 +24,14 @@ export const POST = projectRoute(async ({ params, body, caller, db }) => {
     if ((await tx.get(ref)).exists) return {}
     const parent = parentId ? (await tx.get(comments.doc(parentId))).data() : null
     if (parentId && (!parent || parent.parentId)) throw new ApiError(400, 'That comment is gone.')
-    requirePeople(await readPeople(tx, ctx.ref, mentionIds), mentionIds, ctx.task)
+    const others = await readPeople(tx, ctx.ref, [...mentionIds, parent?.authorId])
+    requirePeople(others, mentionIds, ctx.task)
+    others.forEach((m, u) => ctx.people.set(u, m))
     tx.create(ref, newComment({ caller, text, mentionIds, parentId }))
     tx.update(ctx.taskRef, { commentCount: ctx.task.commentCount + 1 })
     logTask(tx, ctx, caller, { action: 'commented on' })
     const url = `/dashboard/projects/${params.id}/tasks/${params.taskId}`
-    const send = (kind, uids, title, many) => notifyGrouped(tx, db, uids, { group: `${kind}:${params.taskId}`, actorId: caller.uid, title, many, url, manyUrl: url })
+    const send = (kind, uids, title, many) => notifyGrouped(tx, db, hearers(ctx, uids), { group: `${kind}:${params.taskId}`, actorId: caller.uid, title, many, url, manyUrl: url })
     send('mention', mentionIds, `${caller.name} mentioned you in “${ctx.task.title}”`, `${caller.name} mentioned you in “${ctx.task.title}”`)
     send('comment', [ctx.task.leadId, ...ctx.task.assigneeIds, ...ctx.task.followerIds, parent?.authorId].filter((u) => !mentionIds.includes(u)), `${caller.name} commented on “${ctx.task.title}”`, `${caller.name} commented on “${ctx.task.title}”`)
     return {}

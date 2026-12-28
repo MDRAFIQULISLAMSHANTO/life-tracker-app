@@ -2,8 +2,8 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { ApiError, projectRoute, requireVersion } from '../../../../../../lib/projectApi'
 import { notifyGrouped } from '../../../../../../modules/alerts/server'
 import { datesError, isDate } from '../../../../../../modules/project/fields'
-import { STATUS, TASK_LABELS, checkTaskFields, isOpen, refusedField, visibleTo } from '../../../../../../modules/tasks/model'
-import { logTask, newComment, openTask, readPeople, readable, requirePeople, saveTask } from '../../../../../../modules/tasks/server'
+import { STATUS, TASK_LABELS, abilities, checkTaskFields, isOpen, refusedField, visibleTo } from '../../../../../../modules/tasks/model'
+import { hearers, logTask, newComment, openTask, readPeople, readable, requirePeople, saveTask } from '../../../../../../modules/tasks/server'
 
 const ACTIONS = ['fields', 'status', 'take', 'follow', 'askDate', 'answerDate', 'restore']
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -22,8 +22,8 @@ export const PATCH = projectRoute(async ({ params, body, caller, db }) => {
 })
 
 const link = (params) => `/dashboard/projects/${params.id}/tasks/${params.taskId}`
-const tell = ({ tx, db, ctx, caller, params }, kind, uids, title, many) =>
-  notifyGrouped(tx, db, uids, { group: `${kind}:${params.id}`, actorId: caller.uid, title, many: `${many} in ${ctx.project.name}`, url: link(params), manyUrl: `/dashboard/projects/${params.id}?tab=tasks` })
+const tell = ({ tx, db, ctx, caller, params }, kind, uids, title, many, task) =>
+  notifyGrouped(tx, db, hearers(ctx, uids, task), { group: `${kind}:${params.id}`, actorId: caller.uid, title, many: `${many} in ${ctx.project.name}`, url: link(params), manyUrl: `/dashboard/projects/${params.id}?tab=tasks` })
 
 const HANDLERS = {
   async fields(args) {
@@ -43,6 +43,7 @@ const HANDLERS = {
     const added = are.filter((u) => u && !were.includes(u))
     const people = keys.some((k) => ['leadId', 'reviewerId', 'assigneeIds'].includes(k)) ? await readPeople(tx, ctx.ref, [...were, ...are]) : new Map()
     requirePeople(people, added, after)
+    people.forEach((m, u) => ctx.people.set(u, m))
     if ('dueDate' in patch) {
       patch.dueBy = patch.dueDate ? caller.uid : ''
       patch.firstDueDate = ctx.task.firstDueDate || patch.dueDate
@@ -50,8 +51,8 @@ const HANDLERS = {
       if (!patch.dueDate) patch.dueTime = ''
     }
     saveTask(tx, ctx, caller, patch, { action: 'changed', changes: keys.map((k) => ({ field: k, before: readable(k, ctx.task[k], people), after: readable(k, value[k], people) })) })
-    tell(args, 'assign', added, `${caller.name} gave you “${after.title}”`, `${caller.name} gave you tasks`)
-    if ('dueDate' in patch) tell(args, 'due', [after.leadId, ...after.assigneeIds].filter((u) => !added.includes(u)), `${caller.name} ${patch.dueDate ? 'moved the deadline of' : 'removed the deadline of'} “${after.title}”`, `${caller.name} moved deadlines`)
+    tell(args, 'assign', added, `${caller.name} gave you “${after.title}”`, `${caller.name} gave you tasks`, after)
+    if ('dueDate' in patch) tell(args, 'due', [after.leadId, ...after.assigneeIds].filter((u) => !added.includes(u)), `${caller.name} ${patch.dueDate ? 'moved the deadline of' : 'removed the deadline of'} “${after.title}”`, `${caller.name} moved deadlines`, after)
     return {}
   },
 
@@ -126,7 +127,7 @@ const HANDLERS = {
     if (ctx.parents.some((p) => p.trashed)) throw new ApiError(409, 'Restore the task it belongs to first.')
     const parts = await withParts(tx, ctx, ctx.task.deletedAt)
     parts.forEach((d) => tx.update(d.ref, { trashed: false, deletedAt: null }))
-    saveTask(tx, ctx, caller, { trashed: false, deletedAt: null }, { action: 'restored' })
+    saveTask(tx, ctx, caller, { trashed: false, deletedAt: null }, { action: 'restored', changes: partsChange(parts) })
     return {}
   },
 }
@@ -134,8 +135,11 @@ const HANDLERS = {
 /** Parts that are in the trash since `deletedAt`, or not in the trash when it is null. */
 async function withParts(tx, ctx, deletedAt) {
   const snap = await tx.get(ctx.ref.collection('tasks').where('ancestors', 'array-contains', ctx.taskRef.id))
-  return snap.docs.filter((d) => d.data().deletedAt === deletedAt && !d.data().purging)
+  const parts = snap.docs.filter((d) => d.data().deletedAt === deletedAt && !d.data().purging)
+  if (parts.some((d) => !abilities(ctx.who, d.data()).remove)) throw new ApiError(403, 'Some parts of this task belong to other people, so you can’t do this. Ask an admin.')
+  return parts
 }
+const partsChange = (parts) => (parts.length ? [{ field: 'parts', before: '', after: String(parts.length) }] : [])
 
 /** Move to the trash, with its parts. */
 export const DELETE = projectRoute(async ({ params, body, caller, db }) => db.runTransaction(async (tx) => {
@@ -145,6 +149,6 @@ export const DELETE = projectRoute(async ({ params, body, caller, db }) => db.ru
   const now = new Date().toISOString()
   const parts = await withParts(tx, ctx, null)
   parts.forEach((d) => tx.update(d.ref, { trashed: true, deletedAt: now }))
-  saveTask(tx, ctx, caller, { trashed: true, deletedAt: now }, { action: 'deleted', extra: { hasTaskTrash: true } })
+  saveTask(tx, ctx, caller, { trashed: true, deletedAt: now }, { action: 'deleted', changes: partsChange(parts), extra: { hasTaskTrash: true } })
   return {}
 }))

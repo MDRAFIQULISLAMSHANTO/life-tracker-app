@@ -60,6 +60,7 @@ export const DELETE = projectRoute(async ({ params, body, caller, db }) => {
     let heir = null
     if (toUid) {
       requireAccess(ctx, 'tasks', 'edit')
+      if (!ctx.isSuper && ctx.actor.perms.tasks.scope !== 'all') throw new ApiError(403, 'You can only change your own tasks, so you can’t hand these over.')
       heir = toUid === target.uid ? null : (await openMember(tx, ctx, toUid)).target
       if (!can(heir, 'tasks')) throw new ApiError(400, 'That person can’t open tasks. Choose someone else.')
     }

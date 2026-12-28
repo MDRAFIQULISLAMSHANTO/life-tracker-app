@@ -151,7 +151,7 @@ export default function PeopleTab({ project, me, isSuper, members, uid }) {
         </Card>
       )}
       {sheet === 'invite' && <InviteSheet project={project} allowAdmin={asOwner} onClose={() => setSheet(null)} onDone={load} />}
-      {sheet?.member && <MemberSheet project={project} heirs={isSuper || can(me, 'tasks', 'edit') ? active.filter((m) => m.id !== sheet.member.id && can(m, 'tasks')) : []} asOwner={asOwner} {...sheet} onClose={() => setSheet(null)} />}
+      {sheet?.member && <MemberSheet project={project} heirs={isSuper || (can(me, 'tasks', 'edit') && me.perms.tasks.scope === 'all') ? active.filter((m) => m.id !== sheet.member.id && can(m, 'tasks')) : []} asOwner={asOwner} {...sheet} onClose={() => setSheet(null)} />}
     </div>
   )
 }

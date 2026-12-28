@@ -26,7 +26,7 @@ export const TASK_ID = /^t_[a-f0-9]{24}$/
 export const MAX_DEPTH = 2
 export const TASK_LABELS = {
   title: 'Title', description: 'Description', status: 'Status', reason: 'Reason', priority: 'Priority', leadId: 'Responsible', assigneeIds: 'Helpers', reviewerId: 'Reviewer',
-  startDate: 'Start', dueDate: 'Deadline', dueTime: 'Time', estimateMin: 'Estimate', tags: 'Tags', links: 'Links', checklist: 'Checklist', manualProgress: 'Progress set by hand', comment: 'Comment', dateRequest: 'New date asked',
+  startDate: 'Start', dueDate: 'Deadline', dueTime: 'Time', estimateMin: 'Estimate', tags: 'Tags', parts: 'With its parts', links: 'Links', checklist: 'Checklist', manualProgress: 'Progress set by hand', comment: 'Comment', dateRequest: 'New date asked',
 }
 
 // ── Fields ─────────────────────────────────────────────────────────────────
@@ -90,6 +90,8 @@ export function abilities({ uid, me, isSuper }, t) {
   const locked = (t.status === 'done' && !finish) || (t.status === 'cancelled' && !manage)
   return {
     see, manage, content,
+    // Once someone checks the work, a manager can't take that check away.
+    reviewer: manage && (!t.reviewerId || reviewer || boss),
     statuses: locked ? [] : Object.keys(next).filter((s) => next[s] && s !== t.status),
     priority: manage || creator,
     // A deadline someone else set isn't moved quietly: ask for a new one.
@@ -100,7 +102,7 @@ export function abilities({ uid, me, isSuper }, t) {
     remove: see && (isSuper || can(me, 'tasks', 'delete')),
   }
 }
-const NEEDS = { leadId: 'manage', assigneeIds: 'manage', reviewerId: 'manage', manualProgress: 'content', priority: 'priority', startDate: 'dates', dueDate: 'dates', dueTime: 'dates' }
+const NEEDS = { leadId: 'manage', assigneeIds: 'manage', reviewerId: 'reviewer', manualProgress: 'content', priority: 'priority', startDate: 'dates', dueDate: 'dates', dueTime: 'dates' }
 /** The first field this person may not change, or null. */
 export const refusedField = (a, keys) => keys.find((k) => !a[NEEDS[k] || 'content']) || null
 

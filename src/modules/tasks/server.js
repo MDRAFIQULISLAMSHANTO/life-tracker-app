@@ -15,7 +15,9 @@ export async function openTask(tx, db, params, caller, { trashed = false } = {})
   const may = task && !task.purging ? abilities(who, task) : null
   if (!may?.see || (task.trashed && !may.remove)) throw new ApiError(404, 'Task not found.')
   if (task.trashed && !trashed) throw new ApiError(409, 'This task is in the trash. Restore it first.')
-  return { ...ctx, taskRef, task, may, who, parents: await readParents(tx, ctx.ref, task.ancestors) }
+  // Read now, because alerts go out after the first write. See `hearers`.
+  const people = await readPeople(tx, ctx.ref, [...task.visibleTo, ...task.followerIds, task.dueBy, task.dateRequest?.by, ctx.project.ownerId])
+  return { ...ctx, taskRef, task, may, who, people, parents: await readParents(tx, ctx.ref, task.ancestors) }
 }
 export async function readParents(tx, ref, ancestors) {
   if (!ancestors.length) return []
@@ -53,6 +55,9 @@ export async function readPeople(tx, projectRef, uids) {
 export function requirePeople(people, uids, task) {
   if (uids.filter(Boolean).some((u) => !memberSees(people.get(u), u, task))) throw new ApiError(400, 'That person is not in this project or can’t open tasks.')
 }
+
+/** Alerts carry the task's title, so they only go to people who can open the task right now. */
+export const hearers = (ctx, uids, task = ctx.task) => uids.filter((u) => u && memberSees(ctx.people.get(u), u, task))
 
 const cut = (v) => String(v).slice(0, 2000)
 /** History shows words, never ids. */
