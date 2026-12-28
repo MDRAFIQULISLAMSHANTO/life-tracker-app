@@ -1,7 +1,7 @@
 import { ApiError, openProject, projectRoute, requireAccess, requireLive } from '../../../../../lib/projectApi'
 import { sendEmail, emailReady } from '../../../../../lib/email'
 import { verifiedEmail } from '../../../../../lib/firebaseAdmin'
-import { safeName, takeEmailSlot } from '../../../../../modules/alerts/server'
+import { takeEmailSlot } from '../../../../../modules/alerts/server'
 import { recordActivity } from '../../../../../modules/history/record'
 import { INVITE_DAYS, inviteRef, isInviteId, newInviteToken } from '../../../../../modules/people/invites'
 import { ROLES, memberChangeError, normalizePerms, outranks, rolePerms } from '../../../../../modules/people/permissions'
@@ -44,11 +44,10 @@ export const POST = projectRoute(async ({ params, body, caller, db }) => {
     return ctx.project.name
   })
   // Without a confirmed address of their own, the sender still gets the link to share.
-  const mayEmail = async () => emailReady() && !!(await verifiedEmail(caller.uid)) && takeEmailSlot(db, caller.uid, email)
-  const [from, project] = [safeName(caller.name, 'Someone'), safeName(projectName, 'a project')]
+  const mayEmail = async () => emailReady() && !!(await verifiedEmail(caller.uid)) && takeEmailSlot(db, caller.uid, email, 'invite')
   const emailed = await mayEmail().catch(() => false) && await sendEmail({
-    to: email, subject: `${from} invited you to ${project}`,
-    intro: `${from} invited you to join “${project}” on Livio as ${ROLES[role].label}. The link works once, for this email address, for ${INVITE_DAYS} days.`,
+    to: email, subject: `${caller.name} invited you to ${projectName}`,
+    intro: `${caller.name} invited you to join “${projectName}” on Livio as ${ROLES[role].label}. The link works once, for this email address, for ${INVITE_DAYS} days.`,
     action: { label: 'Open the invite', path: `/invite/${token}` },
     footer: 'If you don’t know this person, you can ignore this email.',
   })

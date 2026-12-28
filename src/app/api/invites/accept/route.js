@@ -36,7 +36,7 @@ export const POST = projectRoute(async ({ body, caller, db }) => {
     if (action === 'decline') {
       tx.update(ref, { status: 'declined', closedAt: now })
       recordActivity(tx, projectRef, { ...item, action: 'declined the invite for', itemName: invite.email })
-      const news = { title: `${invite.email} declined your invite to ${projectSnap.data().name}`, url: `/dashboard/projects/${invite.projectId}` }
+      const news = { title: `${caller.name} declined your invite to ${projectSnap.data().name}`, url: `/dashboard/projects/${invite.projectId}` }
       const inviterIn = inviterSnap.data()?.status === 'active' ? [invite.invitedBy] : []
       notify(tx, db, inviterIn, news)
       return { told: inviterIn, alert: news }

@@ -10,7 +10,7 @@ import { invoiceStatus } from '../../lib/invoice.js'
 
 const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : [])
 /** People can store anything in their own records, and one must not slow the morning email for everyone. */
-const MAX = { cards: 20, emis: 50, months: 120 }
+const MAX = { cards: 20, emis: 30, months: 120 }
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')
 const isMonth = (v) => /^\d{4}-\d{2}$/.test(v || '')
 const nextMonth = (m) => { const [y, n] = m.split('-').map(Number); return n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}` }
@@ -60,7 +60,9 @@ export function dueItems({ tasks, work, finance }, today) {
   })
 
   if (finance) {
-    list(finance.accounts).filter((a) => a.kind === 'credit').slice(0, MAX.cards).forEach((card) => {
+    // By id, so a repeated card is worked out once.
+    const cards = new Map(list(finance.accounts).filter((a) => a.kind === 'credit').map((a) => [a.id, a]))
+    ;[...cards.values()].slice(0, MAX.cards).forEach((card) => {
       const bill = openBill(card, finance, today)
       if (bill) add('card', card.id, bill.due, `${card.name || 'Card'} bill`, `/dashboard/cards/${card.id}`, 3)
     })

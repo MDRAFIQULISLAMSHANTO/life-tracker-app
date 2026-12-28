@@ -9,8 +9,10 @@ import { verifiedEmail } from '../../lib/firebaseAdmin'
 import { emailReady, sendEmail } from '../../lib/email'
 import { dateIn } from './dueItems'
 
-export const DAILY_LIMIT = 30
-export const RECIPIENT_LIMIT = 20
+/** Per day: what one person causes, what one address gets of a kind, and what one person sends one address. */
+const FROM_LIMIT = 30
+const TO_LIMIT = 20
+const PAIR_LIMIT = { invite: 3, alert: 10, test: 5 }
 export const prefsRef = (db, uid) => db.doc(`emailPrefs/${uid}`)
 
 /** Adds an in-app alert to the transaction that makes the change. Ids count down: newest first. */
@@ -21,14 +23,15 @@ export function notify(tx, db, uids, alert) {
 
 /**
  * Counts mail per day, by who causes it and by who gets it, so nobody can use
- * Livio to flood an inbox. Kept apart from the account: deleting that must not
+ * Livio to flood an inbox, and invites can't use up the room for alerts. Kept apart from the account: deleting that must not
  * reset the count. Addresses are stored only as a hash. Old days are erased by
  * the morning job.
  */
-export async function takeEmailSlot(db, callerUid, to) {
+export async function takeEmailSlot(db, callerUid, to, kind) {
   const day = dateIn('UTC')
-  const ref = (kind, v) => db.doc(`emailLimits/${createHash('sha256').update(`${kind}:${v}`).digest('hex')}`)
-  const limits = [[ref('from', callerUid), DAILY_LIMIT], [ref('to', to.toLowerCase()), RECIPIENT_LIMIT]]
+  const ref = (type, v) => db.doc(`emailLimits/${createHash('sha256').update(`${type}:${v}`).digest('hex')}`)
+  const address = to.toLowerCase()
+  const limits = [[ref('from', callerUid), FROM_LIMIT], [ref(`to-${kind}`, address), TO_LIMIT], [ref(`pair-${kind}`, `${callerUid}:${address}`), PAIR_LIMIT[kind]]]
   return db.runTransaction(async (tx) => {
     const counts = (await tx.getAll(...limits.map(([r]) => r))).map((s) => (s.data()?.day === day ? s.data().count : 0))
     if (counts.some((c, n) => c >= limits[n][1])) return false
@@ -41,9 +44,6 @@ export async function forgetOldLimits(db) {
   await Promise.all(old.docs.map((d) => d.ref.delete()))
 }
 
-/** A name someone typed, for use in email. One that contains a web address is replaced, so it can't carry a link. */
-export const safeName = (name, instead) => (/:\/\/|[^\s.]\.[a-z]{2,}/i.test(name) ? instead : name)
-
 /** Emails the same alert, after the change is saved. A mail problem never undoes the change. */
 export async function emailAlert(db, callerUid, uids, { title, body, url }) {
   if (!emailReady()) return
@@ -51,7 +51,7 @@ export async function emailAlert(db, callerUid, uids, { title, body, url }) {
     try {
       if ((await prefsRef(db, uid).get()).data()?.team === false) return
       const to = await verifiedEmail(uid)
-      if (to && await takeEmailSlot(db, callerUid, to)) await sendEmail({ to, subject: title, intro: body ? `${title}. ${body}` : `${title}.`, action: { label: 'Open Livio', path: url } })
+      if (to && await takeEmailSlot(db, callerUid, to, 'alert')) await sendEmail({ to, subject: title, intro: body ? `${title}. ${body}` : `${title}.`, action: { label: 'Open Livio', path: url } })
     } catch (e) { console.error('[alerts] email skipped:', e?.message || e) }
   }))
 }

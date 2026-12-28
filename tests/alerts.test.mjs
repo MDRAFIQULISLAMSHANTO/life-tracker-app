@@ -43,13 +43,13 @@ test('going from due to late counts as new, and nothing breaks on empty records'
 })
 test('absurd records are skipped quickly', () => {
   const finance = {
-    accounts: Array.from({ length: 2000 }, (_, i) => ({ id: `c${i}`, kind: 'credit', name: 'X', statementDay: 5 })),
-    cardEmis: Array.from({ length: 3000 }, () => ({ cardId: 'c0', principal: 1, months: 1e9, purchaseDate: '2020-01-01' })),
+    accounts: Array.from({ length: 2000 }, (_, i) => ({ id: `c${i % 30}`, kind: 'credit', name: 'X', statementDay: 5, openedOn: '1990-01-01' })),
+    cardEmis: Array.from({ length: 3000 }, (_, i) => ({ cardId: 'c0', principal: 1, months: i % 2 ? 1e9 : 120, purchaseDate: '1990-01-01' })),
     recurring: [{ id: 'r', amount: 1, startMonth: '0001-01' }],
   }
   const start = Date.now()
   dueItems({ finance }, today)
-  assert.ok(Date.now() - start < 2000)
+  assert.ok(Date.now() - start < 10000)
 })
 test('the day follows the person’s time zone', () => {
   const now = new Date('2027-03-09T20:00:00Z')

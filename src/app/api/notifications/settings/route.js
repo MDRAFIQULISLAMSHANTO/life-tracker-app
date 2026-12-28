@@ -31,7 +31,7 @@ export const POST = apiRoute(async ({ caller, db }) => {
   const to = await verifiedEmail(caller.uid)
   if (!to) throw new ApiError(403, 'Confirm your email address first.')
   if (!emailReady()) throw new ApiError(503, 'Email isn’t set up on this site yet.')
-  if (!(await takeEmailSlot(db, caller.uid, to))) throw new ApiError(429, 'That is enough emails for today. Try again tomorrow.')
+  if (!(await takeEmailSlot(db, caller.uid, to, 'test'))) throw new ApiError(429, 'That is enough emails for today. Try again tomorrow.')
   if (!(await sendEmail({ to, subject: 'Livio test email', intro: 'Email from Livio works.', action: { label: 'Open Livio', path: '/dashboard' } }))) throw new ApiError(502, 'The email could not be sent. Please try again later.')
   return {}
 })

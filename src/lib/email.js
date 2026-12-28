@@ -7,6 +7,12 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://livio.rishanto.com
 
 export const emailReady = () => !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+/**
+ * People choose their own names and project names, and mail apps turn anything
+ * like "site.com" into a link. This breaks such text up: no hidden characters,
+ * no look-alike dots, no dot or "://" inside a word.
+ */
+export const noLinks = (v) => String(v).normalize('NFKC').replace(/[\p{Cf}\p{Cc}]/gu, ' ').replace(/[\u3002\u2024\uFE52\uFF0E\uFF61]/g, '.').replace(/:\/\/|(?<=\S)\.(?=\S)/g, ' ')
 const oneLine = (v) => String(v).replace(/\s+/g, ' ').trim()
 
 /**
@@ -14,8 +20,10 @@ const oneLine = (v) => String(v).replace(/\s+/g, ' ').trim()
  * `key` stops a repeated request from sending twice. Paths are inside Livio.
  * @returns {Promise<boolean>} whether it was sent. Never throws.
  */
-export async function sendEmail({ to, subject, intro, items = [], action, footer, key }) {
+export async function sendEmail({ to, action, footer, key, ...raw }) {
   if (!emailReady() || !to) return false
+  const [subject, intro] = [noLinks(raw.subject), noLinks(raw.intro)]
+  const items = (raw.items || []).map((i) => ({ ...i, text: noLinks(i.text) }))
   const url = (path) => `${SITE_URL}${path}`
   const why = footer || 'You can turn these emails off in Livio, under Settings, Notifications.'
   const text = [intro, ...items.map((i) => `- ${i.text}`), `${action.label}: ${url(action.path)}`, why].join('\n\n')
