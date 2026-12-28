@@ -7,22 +7,22 @@ import { db } from '../../lib/firebase'
 import { TEAM_ENABLED } from './fields'
 import { useLive } from './client'
 
-const EMPTY = { enabled: false, projects: [], trashed: [], myTasks: [], tasksFailed: false, isSuper: false, loading: false, error: null }
+const EMPTY = { enabled: false, projects: [], trashed: [], myTasks: [], myQuestions: [], tasksFailed: false, isSuper: false, loading: false, error: null }
 const Context = createContext(EMPTY)
 
 /**
- * Open tasks I'm part of, one listener per project I'm in. A project where I
- * can't open tasks refuses its own listener and leaves the others alone.
+ * One listener per project I'm in. A project where I can't open this kind of
+ * item refuses its own listener and leaves the others alone. `make` is stable.
  */
-function useMyTasks(uid, projects) {
+export function usePerProject(uid, projects, name, make) {
   const mine = projects.filter((p) => p.memberIds.includes(uid))
-  const key = uid ? `${uid}:${mine.map((p) => p.id).sort().join()}` : ''
+  const key = uid ? `${uid}:${name}:${mine.map((p) => p.id).sort().join()}` : ''
   const [state, setState] = useState({ key: '', lists: {}, failed: false })
   useEffect(() => {
     setState({ key, lists: {}, failed: false })
     if (!key) return undefined
     const stops = mine.map((p) => onSnapshot(
-      query(collection(db, 'projects', p.id, 'tasks'), where('visibleTo', 'array-contains', uid), where('trashed', '==', false), where('open', '==', true)),
+      make(collection(db, 'projects', p.id, name), uid),
       (s) => setState((v) => (v.key === key ? { ...v, lists: { ...v.lists, [p.id]: s.docs.map((d) => ({ id: d.id, ...d.data() })) } } : v)),
       (e) => setState((v) => (v.key === key ? { ...v, lists: { ...v.lists, [p.id]: [] }, failed: v.failed || e?.code !== 'permission-denied' } : v))))
     return () => stops.forEach((stop) => stop())
@@ -31,10 +31,13 @@ function useMyTasks(uid, projects) {
   const names = mine.map((p) => p.name).join()
   return useMemo(() => ({
     failed: state.failed,
-    tasks: state.key === key ? mine.flatMap((p) => (state.lists[p.id] || []).map((t) => ({ ...t, projectId: p.id, projectName: p.name, prefix: p.taskPrefix }))) : [],
+    items: state.key === key ? mine.flatMap((p) => (state.lists[p.id] || []).map((t) => ({ ...t, projectId: p.id, projectName: p.name, prefix: p.taskPrefix }))) : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [state, key, names])
 }
+
+const myOpenTasks = (c, uid) => query(c, where('visibleTo', 'array-contains', uid), where('trashed', '==', false), where('open', '==', true))
+const myQuestions = (c, uid) => query(c, where('visibleTo', 'array-contains', uid), where('trashed', '==', false))
 
 function LiveProvider({ uid, children }) {
   const superDoc = useLive(uid && `super:${uid}`, () => doc(db, 'superusers', uid))
@@ -43,11 +46,13 @@ function LiveProvider({ uid, children }) {
   const list = useLive(uid && !superDoc.loading && `projects:${uid}:${isSuper}`, () =>
     isSuper ? query(all, where('trashed', '==', false)) : query(all, where('memberIds', 'array-contains', uid), where('trashed', '==', false)))
   const trash = useLive(uid && `trash:${uid}`, () => query(all, where('memberIds', 'array-contains', uid), where('ownerId', '==', uid), where('trashed', '==', true)))
-  const my = useMyTasks(uid, list.data || [])
+  const my = usePerProject(uid, list.data || [], 'tasks', myOpenTasks)
+  const asked = usePerProject(uid, list.data || [], 'questions', myQuestions)
   const value = useMemo(() => ({
-    myTasks: my.tasks, tasksFailed: my.failed,
+    myTasks: my.items, tasksFailed: my.failed || asked.failed,
+    myQuestions: asked.items.filter((q) => q.status === 'open' && q.answerFrom === uid),
     enabled: true, isSuper, projects: list.data || [], trashed: trash.data || [], loading: list.loading, error: list.error,
-  }), [isSuper, list, trash, my])
+  }), [isSuper, list, trash, my, asked, uid])
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 

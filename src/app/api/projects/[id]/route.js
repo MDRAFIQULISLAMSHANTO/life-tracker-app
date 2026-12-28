@@ -27,7 +27,7 @@ export const PATCH = projectRoute(async ({ params, body, caller, db }) => {
     if (datesError({ ...project, ...value })) throw new ApiError(400, datesError({ ...project, ...value }))
     const changes = diff(project, value)
     if (!changes.length) return { version: project.version }
-    tx.update(ref, { ...value, ...stamp })
+    tx.update(ref, { ...value, ...stamp, ...(changes.some((c) => c.field === 'update') ? { updateAt: stamp.updatedAt } : {}) })
     recordActivity(tx, ref, { ...item, action: 'changed', changes })
     return { version: stamp.version }
   })

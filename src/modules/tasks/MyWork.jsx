@@ -12,7 +12,7 @@ import { STATUS, byUrgency } from './model'
 /** Everything I have to do in client projects and team projects, in one list. Nothing is copied. */
 export default function MyWork({ own }) {
   const { user } = useAuth()
-  const { myTasks, tasksFailed } = useTeamProjects()
+  const { myTasks, myQuestions, tasksFailed } = useTeamProjects()
   const [tab, setTab] = useState(null)
   const today = todayKey()
   const week = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10)
@@ -21,9 +21,10 @@ export default function MyWork({ own }) {
     ...own.map((t) => ({ id: t.id, title: t.title, project: t.project.name, href: `/dashboard/projects/${t.projectId}`, dueDate: t.dueDate || '', priority: t.priority === 'high' ? 'high' : t.priority === 'low' ? 'low' : 'normal', number: 0 })),
     ...myTasks.filter((t) => t.leadId === uid || t.assigneeIds.includes(uid)).map((t) => ({ ...t, project: t.projectName, href: `/dashboard/projects/${t.projectId}/tasks/${t.id}`, note: t.status !== 'todo' && STATUS[t.status].label })),
   ].sort(byUrgency)
-  // Waiting for me: reviews, and dates I set that someone wants moved.
-  const answer = myTasks.filter((t) => (t.reviewerId === uid && t.status === 'review') || (t.dateRequest && t.dueBy === uid))
-    .map((t) => ({ ...t, project: t.projectName, href: `/dashboard/projects/${t.projectId}/tasks/${t.id}`, note: t.dateRequest && t.dueBy === uid ? 'New date asked' : 'To review' })).sort(byUrgency)
+  // Waiting for me: questions, reviews, and dates I set that someone wants moved.
+  const answer = [...myQuestions.map((q) => ({ id: q.id, projectId: q.projectId, title: q.text, project: q.projectName, href: `/dashboard/projects/${q.projectId}?tab=questions`, dueDate: q.dueDate, priority: 'normal', number: 0, note: 'Question for you' })),
+    ...myTasks.filter((t) => (t.reviewerId === uid && t.status === 'review') || (t.dateRequest && t.dueBy === uid))
+    .map((t) => ({ ...t, project: t.projectName, href: `/dashboard/projects/${t.projectId}/tasks/${t.id}`, note: t.dateRequest && t.dueBy === uid ? 'New date asked' : 'To review' }))].sort(byUrgency)
   const lists = {
     late: rows.filter((t) => t.dueDate && t.dueDate < today),
     today: rows.filter((t) => t.dueDate === today),
@@ -31,7 +32,7 @@ export default function MyWork({ own }) {
     later: rows.filter((t) => !t.dueDate || t.dueDate > week),
     answer,
   }
-  const labels = { late: 'Late', today: 'Today', week: '7 days', later: 'Later', answer: 'To check' }
+  const labels = { late: 'Late', today: 'Today', week: '7 days', later: 'Later', answer: 'Waiting for you' }
   const current = tab || Object.keys(lists).find((k) => lists[k].length) || 'today'
   return (
     <>

@@ -7,12 +7,15 @@ import { Card, SegmentedControl } from '../../components/ui'
 import { can } from '../people/permissions'
 import { useLive } from '../project/client'
 import { FIELD_LABELS, TEAM_STATUS } from '../project/fields'
+import { FILE_LABELS } from '../files/model'
+import { QUESTION_LABELS } from '../questions/model'
 import { TASK_LABELS } from '../tasks/model'
 
 const PAGE = 50
 const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const shown = (field, v) => (field === 'status' && TEAM_STATUS[v]?.label) || v || 'empty'
-const labelOf = (a, field) => (a.area === 'tasks' ? TASK_LABELS[field] : FIELD_LABELS[field]) || field
+const LABELS = { tasks: TASK_LABELS, files: FILE_LABELS, questions: QUESTION_LABELS }
+const labelOf = (a, field) => (LABELS[a.area] || FIELD_LABELS)[field] || field
 
 export function ActivityList({ rows, hideName = false }) {
   if (!rows.length) return null
@@ -39,10 +42,13 @@ export default function HistoryTab({ project, me, isSuper, uid }) {
   const [filter, setFilter] = useState('all')
   const [count, setCount] = useState(PAGE)
   const ownUid = !isSuper && me?.perms?.history?.scope !== 'all' ? uid : null
+  const own = (area) => ownUid || (!isSuper && me?.perms?.[area]?.scope !== 'all' ? uid : null)
   const details = useArea(project, 'project', isSuper || can(me, 'project'), ownUid, count)
   const people = useArea(project, 'members', isSuper || can(me, 'members'), ownUid, count)
-  const tasks = useArea(project, 'tasks', isSuper || can(me, 'tasks'), ownUid || (!isSuper && me?.perms?.tasks?.scope !== 'all' ? uid : null), count)
-  const sources = { all: [details, people, tasks], project: [details], members: [people], tasks: [tasks] }[filter]
+  const tasks = useArea(project, 'tasks', isSuper || can(me, 'tasks'), own('tasks'), count)
+  const files = useArea(project, 'files', isSuper || can(me, 'files'), own('files'), count)
+  const questions = useArea(project, 'questions', isSuper || can(me, 'questions'), own('questions'), count)
+  const sources = { all: [details, people, tasks, files, questions], project: [details], members: [people], tasks: [tasks], files: [files], questions: [questions] }[filter]
   // Ids count down over time, so sorting by id puts the newest first.
   const rows = sources.flatMap((s) => s.data || []).sort((a, b) => a.id.localeCompare(b.id)).slice(0, count)
   const more = sources.some((s) => (s.data?.length || 0) >= count)
@@ -51,7 +57,7 @@ export default function HistoryTab({ project, me, isSuper, uid }) {
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-extrabold" style={{ color: 'var(--text-1)' }}>History</h2>
-        <SegmentedControl size="sm" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'tasks', label: 'Tasks' }, { value: 'project', label: 'Details' }, { value: 'members', label: 'Access' }]} />
+        <div className="-mx-1 max-w-full overflow-x-auto px-1"><SegmentedControl size="sm" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'tasks', label: 'Tasks' }, { value: 'files', label: 'Files' }, { value: 'questions', label: 'Questions' }, { value: 'project', label: 'Details' }, { value: 'members', label: 'Access' }]} /></div>
       </div>
       {ownUid && <p className="text-sm" style={{ color: 'var(--text-2)' }}>You see the changes you made.</p>}
       {sources.some((s) => s.error) && <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>Some history could not be loaded.</p>}

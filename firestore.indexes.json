@@ -4,7 +4,8 @@
     { "collectionGroup": "projects", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "memberIds", "arrayConfig": "CONTAINS" }, { "fieldPath": "ownerId", "order": "ASCENDING" }, { "fieldPath": "trashed", "order": "ASCENDING" }] },
     { "collectionGroup": "tasks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }] },
     { "collectionGroup": "tasks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }, { "fieldPath": "open", "order": "ASCENDING" }] },
-    { "collectionGroup": "tasks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }, { "fieldPath": "parentId", "order": "ASCENDING" }] }
+    { "collectionGroup": "tasks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }, { "fieldPath": "parentId", "order": "ASCENDING" }] },
+    { "collectionGroup": "questions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "visibleTo", "arrayConfig": "CONTAINS" }, { "fieldPath": "trashed", "order": "ASCENDING" }] }
   ],
   "fieldOverrides": []
 }

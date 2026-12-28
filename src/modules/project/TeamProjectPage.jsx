@@ -9,13 +9,15 @@ import { todayKey } from '../../lib/growthMath'
 import { formatInvoiceDate } from '../../lib/invoice'
 import { Badge, Button, Card, CardSkeleton, EmptyState, ProgressBar, SegmentedControl } from '../../components/ui'
 import LinkStat from '../../components/dashboard/LinkStat'
+import FilesTab from '../files/FilesTab'
 import HistoryTab from '../history/HistoryTab'
 import PeopleTab from '../people/PeopleTab'
 import { ROLES, can } from '../people/permissions'
+import QuestionsTab from '../questions/QuestionsTab'
 import TasksTab from '../tasks/TasksTab'
 import { projectHealth, projectProgress } from '../tasks/model'
 import { teamApi } from './client'
-import { TEAM_STATUS, TRASH_DAYS, eraseDate } from './fields'
+import { PROJECT_PRIORITY, TEAM_STATUS, TRASH_DAYS, eraseDate } from './fields'
 import TeamProjectForm from './TeamProjectForm'
 import { useTeamProject } from './useTeamProject'
 
@@ -33,7 +35,7 @@ export default function TeamProjectPage({ id }) {
   }
 
   const asOwner = isSuper || me?.role === 'owner'
-  const tabs = [{ value: 'overview', label: 'Overview' }, ...(isSuper || can(me, 'tasks') ? [{ value: 'tasks', label: 'Tasks' }] : []), ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
+  const tabs = [{ value: 'overview', label: 'Overview' }, ...(isSuper || can(me, 'tasks') ? [{ value: 'tasks', label: 'Tasks' }] : []), ...(isSuper || can(me, 'questions') ? [{ value: 'questions', label: `Questions${project.openQuestions ? ` ${project.openQuestions}` : ''}` }] : []), ...(isSuper || can(me, 'files') ? [{ value: 'files', label: 'Files' }] : []), ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
   const tab = tabs.some((t) => t.value === wanted) ? wanted : 'overview'
   const status = TEAM_STATUS[project.status]
   const late = project.status !== 'done' && project.dueDate && project.dueDate < todayKey()
@@ -57,7 +59,7 @@ export default function TeamProjectPage({ id }) {
         <div className="min-w-0">
           <h1 className="break-words text-2xl font-extrabold tracking-tight" style={{ color: 'var(--text-1)' }}>{project.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm" style={{ color: 'var(--text-2)' }}>
-            <Badge color={status.color}>{status.label}</Badge><Badge color="var(--text-2)">Team</Badge>
+            <Badge color={status.color}>{status.label}</Badge>{project.stage && <Badge color="var(--accent)">{project.stage}</Badge>}{project.priority === 'high' && <Badge color={PROJECT_PRIORITY.high.color}>High priority</Badge>}
             {me?.status === 'active' ? `You are ${ROLES[me.role].label.toLowerCase()}` : 'You are here as superuser'}
           </p>
         </div>
@@ -84,7 +86,14 @@ export default function TeamProjectPage({ id }) {
               <p className="text-sm" style={{ color: 'var(--text-2)' }}>{stats.done || 0} of {stats.n} tasks finished{stats.blocked ? `, ${stats.blocked} blocked` : ''}</p>
             </Card>
           )}
+          {project.update && (
+            <Card className="flex flex-col gap-1">
+              <h2 className="text-sm font-extrabold" style={{ color: 'var(--text-1)' }}>Latest update{project.updateAt && <span className="font-semibold" style={{ color: 'var(--text-2)' }}> · {formatInvoiceDate(project.updateAt.slice(0, 10))}</span>}</h2>
+              <p className="max-w-prose whitespace-pre-line break-words text-sm" style={{ color: 'var(--text-1)' }}>{project.update}</p>
+            </Card>
+          )}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {(isSuper || can(me, 'questions')) && <LinkStat href={`${base}?tab=questions`} label="Open questions" value={project.openQuestions || 0} />}
             {seesPeople && <LinkStat href={`${base}?tab=people`} label="People" value={people.length} hint={owner ? `Owner: ${owner.name}` : undefined} />}
             <Card style={{ padding: '1rem' }}>
               <span className="block text-xs font-bold" style={{ color: 'var(--text-2)' }}>Deadline</span>
@@ -99,6 +108,8 @@ export default function TeamProjectPage({ id }) {
         </>
       )}
       {tab === 'tasks' && <TasksTab project={project} me={me} isSuper={isSuper} uid={uid} people={people} nameOf={nameOf} />}
+      {tab === 'questions' && <QuestionsTab project={project} me={me} isSuper={isSuper} uid={uid} people={people} nameOf={nameOf} />}
+      {tab === 'files' && <FilesTab project={project} me={me} isSuper={isSuper} uid={uid} nameOf={nameOf} />}
       {tab === 'people' && <PeopleTab project={project} me={me} isSuper={isSuper} members={members} uid={uid} />}
       {tab === 'history' && <HistoryTab project={project} me={me} isSuper={isSuper} uid={uid} />}
       {editing && <TeamProjectForm project={project} onClose={() => setEditing(false)} />}

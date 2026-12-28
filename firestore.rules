@@ -75,7 +75,9 @@ service cloud.firestore {
                         && ((resource.data.area == 'project' && canRead(pid, 'project'))
                             || (resource.data.area == 'members' && canRead(pid, 'members'))
                             || (resource.data.area == 'tasks' && canRead(pid, 'tasks')
-                                && (member(pid).perms.tasks.scope == 'all' || resource.data.actorId == request.auth.uid)))
+                                && (member(pid).perms.tasks.scope == 'all' || resource.data.actorId == request.auth.uid))
+                            || (resource.data.area in ['files', 'questions'] && canRead(pid, resource.data.area)
+                                && (member(pid).perms[resource.data.area].scope == 'all' || resource.data.actorId == request.auth.uid)))
                         && (member(pid).perms.history.scope == 'all' || resource.data.actorId == request.auth.uid));
         allow write: if false;
       }
@@ -88,6 +90,25 @@ service cloud.firestore {
                && (member(pid).perms.tasks.scope == 'all' || request.auth.uid in t.visibleTo)
                && (t.trashed == false || member(pid).perms.tasks.delete == true)
                && (get(/databases/$(database)/documents/projects/$(pid)).data.trashed == false || member(pid).role == 'owner');
+      }
+      // The two rules every kind of item shares: what is in the trash shows
+      // only to people who could restore it, and a project in the trash only to its owner.
+      function notHidden(area) {
+        return (resource.data.trashed == false || member(pid).perms[area].delete == true)
+               && (get(/databases/$(database)/documents/projects/$(pid)).data.trashed == false || member(pid).role == 'owner');
+      }
+      match /files/{id} {
+        allow read: if isSuper()
+                    || (canRead(pid, 'files') && notHidden('files')
+                        && (member(pid).perms.files.scope == 'all' || resource.data.addedBy == request.auth.uid)
+                        && (resource.data.adminsOnly == false || member(pid).role in ['owner', 'admin']));
+        allow write: if false;
+      }
+      match /questions/{id} {
+        allow read: if isSuper()
+                    || (canRead(pid, 'questions') && notHidden('questions')
+                        && (member(pid).perms.questions.scope == 'all' || request.auth.uid in resource.data.visibleTo));
+        allow write: if false;
       }
       match /tasks/{tid} {
         allow read: if seesTask(resource.data) || isSuper();

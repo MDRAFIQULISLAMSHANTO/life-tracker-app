@@ -16,6 +16,7 @@ import { useTeamProject } from '../project/useTeamProject'
 import Comments from './Comments'
 import { DueLabel, TaskSummary } from './TaskBits'
 import TaskForm from './TaskForm'
+import WaitingFor from '../questions/WaitingFor'
 import { MAX_DEPTH, PRIORITY, STATUS, TASK_ID, abilities, byUrgency, formatEstimate, isOpen, progressOf } from './model'
 import { StatusSelect, useSetStatus } from './useSetStatus'
 
@@ -181,6 +182,7 @@ export default function TaskPage({ projectId, taskId }) {
           <div className="min-w-[140px] flex-1"><ProgressBar value={progress} /><p className="mt-1 text-xs tabular-nums" style={{ color: 'var(--text-2)' }}>{progress}%{task.manualProgress !== null && isOpen(task.status) && ' · set by hand'}</p></div>
         </div>
         {task.reason && <p className="break-words text-sm" style={{ color: 'var(--text-1)' }}><strong style={{ color: STATUS[task.status].color }}>{STATUS[task.status].label}:</strong> {task.reason}</p>}
+        {task.open && (isSuper || can(me, 'questions')) && <WaitingFor projectId={projectId} taskId={taskId} uid={uid} all={isSuper || me?.perms?.questions?.scope === 'all'} />}
         {task.dateRequest && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl p-3 text-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-1)' }}>
             <p className="min-w-0 flex-1 break-words"><strong>{task.dateRequest.name}</strong> asks to move the deadline to <strong>{formatInvoiceDate(task.dateRequest.to)}</strong>: {task.dateRequest.reason}</p>

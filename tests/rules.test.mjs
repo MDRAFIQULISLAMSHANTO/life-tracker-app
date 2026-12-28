@@ -24,12 +24,18 @@ before(async () => {
     await setDoc(doc(db, 'projects', P, 'activity', 'h2'), { area: 'members', actorId: 'dev' })
     await setDoc(doc(db, 'projects', P, 'activity', 'h3'), { area: 'invoices', actorId: 'own' })
     await setDoc(doc(db, 'projects', P, 'costs', 'c1'), { amount: 5 })
-    await setDoc(doc(db, 'projects', P, 'members', 'lone'), { role: 'developer', status: 'active', perms: { ...rolePerms('developer'), tasks: { read: true, create: true, edit: false, delete: false, scope: 'own' }, history: { read: true, scope: 'all' } } })
+    await setDoc(doc(db, 'projects', P, 'members', 'lone'), { role: 'developer', status: 'active', perms: { ...rolePerms('developer'), tasks: { read: true, create: true, edit: false, delete: false, scope: 'own' }, files: { read: true, scope: 'own' }, questions: { read: true, scope: 'own' }, history: { read: true, scope: 'all' } } })
     for (const id of [P, TRASH]) for (const [tid, visibleTo, trashed] of [['mine', ['lone', 'dev'], false], ['other', ['dev'], false], ['bin', ['lone', 'dev'], true]]) {
       await setDoc(doc(db, 'projects', id, 'tasks', tid), { visibleTo, trashed, open: true, parentId: '' })
       await setDoc(doc(db, 'projects', id, 'tasks', tid, 'comments', 'c'), { text: 'x', createdAt: '1' })
     }
     await setDoc(doc(db, 'projects', P, 'activity', 'h4'), { area: 'tasks', itemId: 'other', actorId: 'dev' })
+    for (const id of [P, TRASH]) {
+      for (const [fid, addedBy, adminsOnly, trashed] of [['f1', 'own', false, false], ['f2', 'own', true, false], ['f3', 'lone', false, false], ['f4', 'own', false, true]]) await setDoc(doc(db, 'projects', id, 'files', fid), { addedBy, adminsOnly, trashed })
+      for (const [qid, visibleTo, trashed] of [['q1', ['own', 'dev'], false], ['q2', ['own', 'lone'], false], ['q3', ['own'], true]]) await setDoc(doc(db, 'projects', id, 'questions', qid), { visibleTo, trashed, status: 'open' })
+    }
+    await setDoc(doc(db, 'projects', P, 'activity', 'h5'), { area: 'files', actorId: 'own' })
+    await setDoc(doc(db, 'projects', P, 'activity', 'h6'), { area: 'questions', actorId: 'own' })
     await setDoc(doc(db, 'superusers', 'boss'), {})
     await setDoc(doc(db, 'invites', 'x'), { projectId: P })
     await setDoc(doc(db, 'users', 'own', 'liver', 'finance'), { payload: {} })
@@ -136,4 +142,36 @@ test('task history follows the task access, and nobody writes tasks', async () =
     await assertFails(updateDoc(doc(tasks(as(uid)), 'mine'), { status: 'done' }))
     await assertFails(setDoc(doc(as(uid), 'projects', P, 'tasks', 'mine', 'comments', 'n'), { text: 'x' }))
   }
+})
+
+const files = (db, id, ...w) => getDocs(query(collection(db, 'projects', id, 'files'), ...w))
+const questions = (db, id, ...w) => getDocs(query(collection(db, 'projects', id, 'questions'), ...w))
+const kept = where('trashed', '==', false)
+const shared = where('adminsOnly', '==', false)
+test('files: only-admins links and the trash stay hidden', async () => {
+  await assertSucceeds(files(as('own'), P, kept)); await assertSucceeds(files(as('adm'), P, kept)); await assertSucceeds(files(as('boss'), P))
+  await assertSucceeds(files(as('dev'), P, kept, shared)); await assertSucceeds(getDoc(doc(as('view'), 'projects', P, 'files', 'f1')))
+  await assertFails(files(as('dev'), P, kept)); await assertFails(files(as('dev'), P, shared))
+  await assertFails(getDoc(doc(as('dev'), 'projects', P, 'files', 'f2')))
+  await assertFails(getDoc(doc(as('dev'), 'projects', P, 'files', 'f4')))
+  await assertSucceeds(files(as('adm'), P, where('trashed', '==', true)))
+  await assertSucceeds(files(as('lone'), P, kept, shared, where('addedBy', '==', 'lone'))); await assertFails(files(as('lone'), P, kept, shared))
+  for (const uid of ['stranger', 'gone']) await assertFails(getDoc(doc(as(uid), 'projects', P, 'files', 'f1')))
+  await assertFails(setDoc(doc(as('own'), 'projects', P, 'files', 'new'), { trashed: false }))
+})
+test('questions: own-only people see theirs, outsiders none', async () => {
+  await assertSucceeds(questions(as('dev'), P, kept)); await assertSucceeds(questions(as('cli'), P, kept)); await assertFails(questions(as('dev'), P))
+  await assertSucceeds(questions(as('lone'), P, kept, where('visibleTo', 'array-contains', 'lone'))); await assertFails(questions(as('lone'), P, kept))
+  await assertFails(getDoc(doc(as('lone'), 'projects', P, 'questions', 'q1')))
+  for (const uid of ['stranger', 'gone']) await assertFails(getDoc(doc(as(uid), 'projects', P, 'questions', 'q1')))
+  await assertFails(updateDoc(doc(as('own'), 'projects', P, 'questions', 'q1'), { status: 'closed' }))
+})
+test('files and questions of a project in the trash: only the owner', async () => {
+  await assertSucceeds(files(as('own'), TRASH, kept)); await assertSucceeds(questions(as('own'), TRASH, kept))
+  await assertFails(files(as('dev'), TRASH, kept, shared)); await assertFails(questions(as('adm'), TRASH, kept))
+})
+test('history of files and questions follows their own access', async () => {
+  await assertSucceeds(history(as('adm'), 'files')); await assertSucceeds(history(as('adm'), 'questions'))
+  await assertFails(history(as('lone'), 'files')); await assertSucceeds(history(as('lone'), 'files', where('actorId', '==', 'lone')))
+  await assertFails(history(as('dev'), 'questions')); await assertFails(history(as('view'), 'files'))
 })

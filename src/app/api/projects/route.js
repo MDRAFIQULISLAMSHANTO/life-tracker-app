@@ -11,7 +11,7 @@ export const POST = projectRoute(async ({ req, body, caller, db }) => {
   const { value, error } = checkProjectFields(body)
   if (error || !value.name) throw new ApiError(400, error || 'Enter a project name.')
   const now = new Date().toISOString()
-  const project = { description: '', status: 'active', currency: 'BDT', startDate: '', dueDate: '', ...value, ownerId: caller.uid, memberIds: [caller.uid], trashed: false, deletedAt: null, version: 1, createdAt: now, updatedAt: now }
+  const project = { description: '', status: 'active', currency: 'BDT', startDate: '', dueDate: '', stage: '', priority: 'normal', update: '', ...value, updateAt: value.update ? now : null, openQuestions: 0, ownerId: caller.uid, memberIds: [caller.uid], trashed: false, deletedAt: null, version: 1, createdAt: now, updatedAt: now }
   if (datesError(project)) throw new ApiError(400, datesError(project))
 
   // Same person + same key = same id, so a double tap or a retry never makes two projects.
