@@ -2,10 +2,10 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { ApiError, projectRoute, requireVersion } from '../../../../../../lib/projectApi'
 import { notifyGrouped } from '../../../../../../modules/alerts/server'
 import { datesError, isDate } from '../../../../../../modules/project/fields'
-import { STATUS, TASK_LABELS, abilities, checkTaskFields, isOpen, refusedField, visibleTo } from '../../../../../../modules/tasks/model'
+import { STATUS, TASK_LABELS, abilities, checkTaskFields, isOpen, isRank, refusedField, visibleTo } from '../../../../../../modules/tasks/model'
 import { hearers, logTask, newComment, openTask, readPeople, readable, requirePeople, saveTask } from '../../../../../../modules/tasks/server'
 
-const ACTIONS = ['fields', 'status', 'take', 'follow', 'askDate', 'answerDate', 'restore']
+const ACTIONS = ['fields', 'status', 'take', 'follow', 'askDate', 'answerDate', 'move', 'restore']
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const text = (v, max = 1000) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
@@ -119,6 +119,15 @@ const HANDLERS = {
     if (yes && datesError({ ...ctx.task, dueDate: asked.to })) throw new ApiError(400, datesError({ ...ctx.task, dueDate: asked.to }))
     saveTask(tx, ctx, caller, { dateRequest: null, ...(yes ? { dueDate: asked.to, dueBy: caller.uid } : {}) }, { action: yes ? 'accepted the new date for' : 'refused the new date for', changes: yes ? [{ field: 'dueDate', before: ctx.task.dueDate, after: asked.to }] : [] })
     tell(args, 'answerdate', [asked.by], `${caller.name} ${yes ? 'accepted' : 'refused'} your new date for “${ctx.task.title}”`, `${caller.name} answered your date requests`)
+    return {}
+  },
+
+  /** A new place in the order made by hand, which is the same for everyone. */
+  async move({ tx, ctx, body, caller }) {
+    if (!ctx.may.manage) throw new ApiError(403, 'You can’t change the order of tasks.')
+    if (!isRank(body.move)) throw new ApiError(400, 'This task can’t be moved there.')
+    if (body.move === ctx.task.rank) return { same: true }
+    saveTask(tx, ctx, caller, { rank: body.move }, { action: 'changed the order of' })
     return {}
   },
 

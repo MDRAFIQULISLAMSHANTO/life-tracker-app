@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { tellLateTasks } from '../src/modules/alerts/lateTasks.js'
 import { purgeTasks } from '../src/modules/project/purge.js'
 import { projectProgress } from '../src/modules/tasks/model.js'
 import { sendDailySummaries } from '../src/modules/alerts/dailySummary.js'
@@ -234,4 +235,34 @@ test('own-only people cannot hand over tasks, or delete parts they cannot see', 
   assert.equal((await patch(x, id, t, { restore: true })).status, 403)
   assert.equal((await read(id, part)).trashed, true)
   assert.equal((await patch(rev, id, t, { restore: true })).status, 404)
+})
+test('order by hand: only people who manage tasks, with one history entry', async () => {
+  const { a, dev, id } = await team()
+  const { id: t } = await add(a, id, { title: 'x', leadId: dev.uid })
+  assert.equal((await patch(dev, id, t, { move: 'c' })).status, 403)
+  for (const bad of ['', 'a0', 'A!', 7]) assert.equal((await patch(a, id, t, { move: bad })).status, 400)
+  assert.equal((await patch(a, id, t, { fields: { rank: 'c' } })).status, 400, 'only through move')
+  const r = await Promise.all([patch(a, id, t, { move: 'c' }, 1), patch(a, id, t, { move: 'd' }, 1)])
+  assert.deepEqual(r.map((x) => x.status).sort(), [200, 409])
+  assert.equal(await history(id), 2)
+})
+test('two days late: the owner and admins hear once for each deadline, and nobody else', async () => {
+  const { a, adm, dev, id } = await team()
+  const now = new Date('2027-01-05T01:00:00Z')
+  const late = (await add(a, id, { title: 'late', leadId: dev.uid, dueDate: '2027-01-03' })).id
+  await add(a, id, { title: 'one day', leadId: dev.uid, dueDate: '2027-01-04' })
+  const mine = (await add(a, id, { title: 'by admin', leadId: adm.uid, dueDate: '2027-01-01' })).id
+  const done = (await add(a, id, { title: 'done', dueDate: '2027-01-01' })).id
+  await patch(a, id, done, { status: 'done' })
+  const gone = (await add(a, id, { title: 'gone', dueDate: '2027-01-01' })).id
+  await a.call('DELETE', `/projects/${id}/tasks/${gone}`, { version: 1 })
+  const heard = async (p) => (await news(p)).filter((n) => n.many?.startsWith('Tasks are late')).reduce((s, n) => s + n.count, 0)
+  await Promise.all([tellLateTasks(db, now), tellLateTasks(db, now)])
+  assert.deepEqual([await heard(a), await heard(adm), await heard(dev)], [2, 1, 0])
+  assert.equal((await read(id, late)).version, 1)
+  await tellLateTasks(db, new Date('2027-01-06T01:00:00Z'))
+  assert.equal(await heard(adm), 2, 'the other one is two days late now')
+  await patch(a, id, mine, { fields: { dueDate: '2027-01-08' } })
+  await tellLateTasks(db, new Date('2027-01-10T01:00:00Z'))
+  assert.equal(await heard(a), 4, 'a new deadline counts again')
 })

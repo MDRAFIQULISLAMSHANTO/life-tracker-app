@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { collection, limit, query, where } from 'firebase/firestore'
-import { Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { db } from '../../lib/firebase'
 import { todayKey } from '../../lib/growthMath'
@@ -10,12 +10,15 @@ import { Badge, Button, Card, Input, SegmentedControl, Select } from '../../comp
 import { can } from '../people/permissions'
 import { teamApi, useLive } from '../project/client'
 import { TaskSummary, isLate } from './TaskBits'
-import { PRIORITY, STATUS, abilities, byUrgency } from './model'
+import { PRIORITY, STATUS, abilities, byHand, byUrgency, rankAt } from './model'
 import { StatusSelect, useSetStatus } from './useSetStatus'
 
 const PAGE = 200
 const SHOW = { all: 'All tasks', mine: 'My tasks', late: 'Late', blocked: 'Blocked', nobody: 'No person', nodate: 'No date' }
 const GROUP = { status: 'By status', person: 'By person', date: 'By date', priority: 'By priority' }
+const SORT = { date: 'Sort: deadline', hand: 'Sort: by hand' }
+const SORT_KEY = 'livio:taskSort'
+const savedSort = () => { try { return localStorage.getItem(SORT_KEY) === 'hand' ? 'hand' : 'date' } catch { return 'date' } }
 const small = { width: 'auto', minHeight: 40, fontSize: 16 }
 
 function groupOf(by, t, status, nameOf, today) {
@@ -76,6 +79,8 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
   const [shelf, setShelf] = useState('open') // open | done (with finished ones) | trash
   const [count, setCount] = useState(PAGE)
   const [picking, setPicking] = useState(null)
+  const [sort, setSort] = useState(savedSort)
+  const [moved, setMoved] = useState({}) // id: { rank, version }, shown until the task itself has a new version
   const [title, setTitle] = useState('')
   const [adding, setAdding] = useState(false)
   const keyRef = useRef(null)
@@ -98,15 +103,16 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
     const ids = new Set(list.map((t) => t.id))
     const words = search.trim().toLowerCase()
     const filtered = words || only !== 'all' || person
-    return list.filter((t) => {
+    const placed = list.map((t) => (moved[t.id]?.version === t.version ? { ...t, rank: moved[t.id].rank } : t))
+    return placed.filter((t) => {
       // Parts show inside their task, unless someone is looking for something.
       if (!filtered && t.parentId && ids.has(t.parentId)) return false
       if (words && !`${project.taskPrefix}-${t.number} ${t.title} ${t.tags.join(' ')}`.toLowerCase().includes(words)) return false
       if (person && t.leadId !== person && !t.assigneeIds.includes(person) && t.reviewerId !== person) return false
       return { all: true, mine: t.leadId === uid || t.assigneeIds.includes(uid) || t.reviewerId === uid, late: isLate(t, today), blocked: t.status === 'blocked', nobody: !t.leadId, nodate: !t.dueDate }[only]
-    }).sort(byUrgency)
+    }).sort(sort === 'hand' && shelf !== 'trash' ? byHand : byUrgency)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openTasks, finished, trash, shelf, search, only, person, uid, today, project.taskPrefix])
+  }, [openTasks, finished, trash, shelf, search, only, person, uid, today, project.taskPrefix, sort, moved])
 
   const add = async (e) => {
     e.preventDefault()
@@ -123,6 +129,31 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
   }
   const restore = async (t) => {
     try { await teamApi('PATCH', `/projects/${project.id}/tasks/${t.id}`, { version: t.version, restore: true }); show('Task restored') } catch (e) { show(e.message) }
+  }
+
+  /** Puts `t` at place `to` in the list it is shown in. Only this one task changes. */
+  const place = async (t, items, to) => {
+    const others = items.filter((x) => x.id !== t.id)
+    const rank = rankAt(others, to, (project.taskCounter || 0) + 1)
+    setMoved((m) => ({ ...m, [t.id]: { rank, version: t.version } }))
+    try { await teamApi('PATCH', `/projects/${project.id}/tasks/${t.id}`, { version: t.version, move: rank }) } catch (e) {
+      setMoved(({ [t.id]: gone, ...rest }) => rest)
+      show(e.message)
+    }
+  }
+  const byHandNow = sort === 'hand' && manage
+  const arrows = (t, items) => {
+    if (!byHandNow || items.length < 2) return null
+    const at = items.indexOf(t)
+    const waiting = moved[t.id]?.version === t.version
+    return (
+      <span className="flex shrink-0">
+        {[[ArrowUp, -1, 'up'], [ArrowDown, 1, 'down']].map(([Icon, step, word]) => (
+          <button key={word} type="button" aria-label={`Move ${t.title} ${word}`} disabled={waiting || at + step < 0 || at + step >= items.length} onClick={() => place(t, items, at + step)}
+            className="flex h-11 w-11 items-center justify-center rounded-lg disabled:opacity-30" style={{ color: 'var(--text-2)' }}><Icon className="h-4 w-4" aria-hidden /></button>
+        ))}
+      </span>
+    )
   }
 
   const summary = (t) => <TaskSummary projectId={project.id} prefix={project.taskPrefix} task={t} person={t.leadId ? nameOf(t.leadId) : ''} extra={t.parentId && <span>Part of a task</span>} />
@@ -158,6 +189,7 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
         <Select aria-label="Show" value={only} onChange={(e) => setOnly(e.target.value)} style={small}>{Object.entries(SHOW).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
         {people.length > 1 && <Select aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)} style={small}><option value="">Everyone</option>{people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select>}
         {view === 'list' && shelf !== 'trash' && <Select aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)} style={small}>{Object.entries(GROUP).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}
+        {shelf !== 'trash' && <Select aria-label="Sort" value={sort} onChange={(e) => { setSort(e.target.value); try { localStorage.setItem(SORT_KEY, e.target.value) } catch { /* only remembered for now */ } }} style={small}>{Object.entries(SORT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}
         <Button size="sm" variant="ghost" aria-pressed={shelf === 'done'} onClick={() => setShelf(shelf === 'done' ? 'open' : 'done')}>{shelf === 'done' ? 'Hide finished' : 'Show finished'}</Button>
         {mayDelete && view === 'list' && <Button size="sm" variant="ghost" onClick={() => { setPicking(null); setShelf(shelf === 'trash' ? 'open' : 'trash') }}>{shelf === 'trash' ? 'Leave trash' : 'Trash'}</Button>}
         {manage && view === 'list' && shelf !== 'trash' && !picking && rows.length > 1 && <Button size="sm" variant="ghost" onClick={() => setPicking(new Set())}>Select</Button>}
@@ -187,6 +219,7 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
             <div key={t.id} className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2" style={{ background: 'var(--input-bg)' }}>
               {picking && <input type="checkbox" className="h-5 w-5 shrink-0" checked={picking.has(t.id)} onChange={() => toggle(t.id)} aria-label={`Select ${t.title}`} />}
               {summary(t)}
+              {!picking && arrows(t, g.items)}
               {!picking && (allowed(t).length > 0
                 ? <StatusSelect task={t} status={statusOf(t)} allowed={allowed(t)} onChange={setStatus} style={{ width: 'auto', background: 'var(--card-bg)' }} />
                 : group !== 'status' && <Badge color={STATUS[statusOf(t)].color}>{STATUS[statusOf(t)].label}</Badge>)}
@@ -213,9 +246,18 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
                 {c === 'done' && shelf !== 'done' ? <button type="button" onClick={() => setShelf('done')} className="min-h-[44px] px-1 text-left text-sm font-bold" style={{ color: 'var(--accent)' }}>Show finished</button>
                   : items.length === 0 && <p className="px-1 py-2 text-sm" style={{ color: 'var(--text-2)' }}>Nothing here</p>}
                 {items.map((t) => (
-                  <div key={t.id} draggable={allowed(t).length > 0} onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move' }}
-                    className={`flex flex-col gap-2 rounded-xl p-3 ${allowed(t).length ? 'cursor-grab' : ''}`} style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)' }}>
-                    {summary(t)}
+                  <div key={t.id} draggable={byHandNow || allowed(t).length > 0}
+                    onDrop={(e) => {
+                      // On a card of the same column: take its place. Anything else is the column's.
+                      const from = items.findIndex((x) => x.id === e.dataTransfer.getData('text/plain'))
+                      if (!byHandNow || from < 0) return
+                      e.preventDefault(); e.stopPropagation()
+                      const target = items.indexOf(t)
+                      if (from !== target && moved[items[from].id]?.version !== items[from].version) place(items[from], items, target)
+                    }}
+                    onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move' }}
+                    className={`flex flex-col gap-2 rounded-xl p-3 ${byHandNow || allowed(t).length ? 'cursor-grab' : ''}`} style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)' }}>
+                    <div className="flex items-start gap-1">{summary(t)}{arrows(t, items)}</div>
                     {allowed(t).length > 0 && <StatusSelect task={t} status={statusOf(t)} allowed={allowed(t)} onChange={setStatus} />}
                   </div>
                 ))}

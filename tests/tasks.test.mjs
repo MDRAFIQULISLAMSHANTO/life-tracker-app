@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { rolePerms } from '../src/modules/people/permissions.js'
 import { dueItems } from '../src/modules/alerts/dueItems.js'
-import { EMPTY_TASK, abilities, checkTaskFields, prefixOf, progressOf, projectHealth, projectProgress, refusedField, statsOf, visibleTo } from '../src/modules/tasks/model.js'
+import { EMPTY_TASK, abilities, byHand, checkTaskFields, firstRank, isRank, prefixOf, progressOf, projectHealth, projectProgress, rankAt, rankBetween, rankOf, refusedField, statsOf, visibleTo } from '../src/modules/tasks/model.js'
 
 const task = (x = {}) => { const t = { ...EMPTY_TASK, status: 'todo', createdBy: 'own', dueBy: '', subtaskCount: 0, subtaskDone: 0, ...x }; return { ...t, visibleTo: visibleTo(t) } }
 const as = (uid, role, perms) => ({ uid, isSuper: false, me: { role, status: 'active', perms: perms || rolePerms(role) } })
@@ -67,4 +67,32 @@ test('team tasks reach the due list one day early', () => {
   const t = (id, dueDate) => ({ id, title: id, dueDate, projectId: 'p', projectName: 'Site' })
   const out = dueItems({ tasks: [], teamTasks: [t('a', '2027-01-02'), t('b', '2027-01-03'), t('c', '2026-12-30')] }, '2027-01-01')
   assert.deepEqual(out.map((i) => [i.href, i.late]), [['/dashboard/projects/p/tasks/c', true], ['/dashboard/projects/p/tasks/a', false]])
+})
+test('order by hand: a rank always fits between its neighbours', () => {
+  for (const [a, b] of [['', null], ['', '1'], ['', '01'], ['z', null], ['zz', null], ['a', 'b'], ['a', 'a1'], ['az', 'b'], [firstRank(35), firstRank(36)]]) {
+    const r = rankBetween(a, b)
+    assert.ok(isRank(r) && r > a && (b === null || r < b), `${a} < ${r} < ${b}`)
+  }
+  // The worst case: always into the same gap.
+  let [low, high] = [firstRank(1), firstRank(2)]
+  for (let i = 0; i < 150; i++) { const r = rankBetween(low, high); assert.ok(isRank(r) && r > low && r < high); if (i % 2) low = r; else high = r }
+  for (const bad of ['', '0', 'a0', 'A', 'a b', 'a'.repeat(101), null, 5]) assert.equal(isRank(bad), false)
+})
+test('order by hand: random moves land where they were dropped, and new tasks come last', () => {
+  let seed = 7
+  const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n }
+  let list = Array.from({ length: 12 }, (_, i) => ({ number: i + 1 }))
+  for (let i = 0; i < 400; i++) {
+    const [t] = list.splice(rnd(list.length), 1)
+    const to = rnd(list.length + 1)
+    const now = { ...t, rank: rankAt(list, to, 13) }
+    const want = [...list.slice(0, to), now, ...list.slice(to)].map((x) => x.number)
+    list = [...list, now].sort(byHand)
+    assert.deepEqual(list.map((x) => x.number), want)
+    if (now.rank.length > 60) break
+  }
+  assert.equal([...list, { number: 13 }].sort(byHand).at(-1).number, 13)
+  // Two people used the same gap at once: equal ranks still sort, and a move past them works.
+  const twins = [{ number: 1, rank: 'c' }, { number: 2, rank: 'c' }, { number: 3, rank: 'd' }]
+  assert.ok(rankAt(twins, 1, 4) > 'c'); assert.equal(rankOf({ number: 1 }), firstRank(1))
 })

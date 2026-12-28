@@ -150,6 +150,31 @@ const RANK = Object.keys(PRIORITY)
 /** Earliest deadline first, then the most important. */
 export const byUrgency = (a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9') || (a.dueTime || '99').localeCompare(b.dueTime || '99') || RANK.indexOf(a.priority) - RANK.indexOf(b.priority) || a.number - b.number
 
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz'
+/** Where a task stands before anyone moves it: in the order the tasks were made. Never ends in 0, see `rankBetween`. */
+export const firstRank = (number) => `${number.toString(36).padStart(6, '0')}i`
+export const rankOf = (t) => t.rank || firstRank(t.number)
+export const isRank = (v) => typeof v === 'string' && /^[0-9a-z]{0,99}[1-9a-z]$/.test(v)
+/** The order people made by hand. */
+export const byHand = (a, b) => { const [x, y] = [rankOf(a), rankOf(b)]; return x < y ? -1 : x > y ? 1 : a.number - b.number }
+/** A text that sorts after `low` ('' = the start) and before `high` (null = the end), so no other task has to change. */
+export function rankBetween(low, high) {
+  let out = ''
+  for (let i = 0; ; i += 1) {
+    const x = i < low.length ? DIGITS.indexOf(low[i]) : 0
+    const y = high === null ? 36 : DIGITS.indexOf(high[i])
+    if (y - x > 1) return out + DIGITS[(x + y) >> 1]
+    out += DIGITS[x]
+    if (y > x) high = null // Already below `high`: only `low` counts from here.
+  }
+}
+/** The rank that puts a task at place `to` among `others` (sorted by hand, without the task itself). `next` is the number of the next new task. */
+export function rankAt(others, to, next) {
+  const low = to > 0 ? rankOf(others[to - 1]) : ''
+  const high = others.slice(to).map(rankOf).find((r) => r > low) || (firstRank(next) > low ? firstRank(next) : null)
+  return rankBetween(low, high)
+}
+
 /** Short code from the project's name: "Rishanto Site" gives RS. */
 export const prefixOf = (name) => (name.toUpperCase().match(/\b[A-Z]/g) || ['T']).slice(0, 3).join('')
 export const formatEstimate = (min) => (!min ? '' : min % 60 === 0 ? `${min / 60} h` : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`)
