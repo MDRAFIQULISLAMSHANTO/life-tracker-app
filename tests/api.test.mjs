@@ -212,6 +212,15 @@ test('invites are emailed; news reaches the right person in the app and by email
   assert.equal((await c.call('DELETE', `/projects/${id}/members/${c.uid}`)).status, 200)
   assert.ok((await alerts(a)).some((t) => t.startsWith('Cy left')))
 })
+test('invite emails need a confirmed sender and carry no smuggled links', async () => {
+  const [a, b, c] = [await person('win at evil.example', {}), await person('Una', { verified: false }), await person('Vic')]
+  const id = await newProject(a, { name: 'https://evil.example/x' })
+  assert.equal((await a.call('POST', `/projects/${id}/invites`, { email: c.email, role: 'viewer' })).emailed, true)
+  assert.doesNotMatch(JSON.stringify(mailTo(c)), /evil/)
+  const other = await b.call('POST', `/projects/${await newProject(b)}/invites`, { email: c.email, role: 'viewer' })
+  assert.ok(other.token)
+  assert.equal(other.emailed, false)
+})
 test('email settings: confirmed addresses only, and a daily cap', async () => {
   const [a, b] = [await person('Ann'), await person('Bo', { verified: false })]
   assert.deepEqual({ ...(await a.call('GET', '/notifications/settings')), status: 0 }, { status: 0, ok: true, ready: true, verified: true, daily: false, team: true })
@@ -220,7 +229,7 @@ test('email settings: confirmed addresses only, and a daily cap', async () => {
   assert.equal((await a.call('PATCH', '/notifications/settings', { sentCount: 0 })).status, 400)
   assert.equal((await a.call('POST', '/notifications/settings', {})).status, 200)
   assert.equal(mailTo(a).length, 1)
-  await db.doc(`emailPrefs/${a.uid}`).set({ sentCount: 30 }, { merge: true })
+  for (let i = 0; i < 19; i++) assert.equal((await a.call('POST', '/notifications/settings', {})).status, 200)
   assert.equal((await a.call('POST', '/notifications/settings', {})).status, 429)
   assert.equal((await a.call('DELETE', '/account')).status, 200)
   assert.equal(await get(`emailPrefs/${a.uid}`), undefined)

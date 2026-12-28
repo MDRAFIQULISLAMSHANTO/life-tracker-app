@@ -9,6 +9,8 @@ import { buildCardLedger, daysBetween } from '../../lib/creditCard.js'
 import { invoiceStatus } from '../../lib/invoice.js'
 
 const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : [])
+/** People can store anything in their own records, and one must not slow the morning email for everyone. */
+const MAX = { cards: 20, emis: 50, months: 120 }
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')
 const isMonth = (v) => /^\d{4}-\d{2}$/.test(v || '')
 const nextMonth = (m) => { const [y, n] = m.split('-').map(Number); return n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}` }
@@ -27,7 +29,7 @@ function openBill(card, finance, today) {
   try {
     // Cards older than statements only have a due day; same rule as the app.
     const statementDay = Number(card.statementDay) || (Number(card.dueDay) ? ((Number(card.dueDay) + 9) % 28) + 1 : 1)
-    const bill = buildCardLedger({ ...card, statementDay }, list(finance.transactions), list(finance.cardEmis).filter((e) => e.cardId === card.id), {}, today).current
+    const bill = buildCardLedger({ ...card, statementDay }, list(finance.transactions), list(finance.cardEmis).filter((e) => Number(e.months) >= 1 && Number(e.months) <= MAX.months).slice(0, MAX.emis).filter((e) => e.cardId === card.id), {}, today).current
     return bill?.remaining > 0 ? bill : null
   } catch { return null }
 }
@@ -58,7 +60,7 @@ export function dueItems({ tasks, work, finance }, today) {
   })
 
   if (finance) {
-    list(finance.accounts).filter((a) => a.kind === 'credit').forEach((card) => {
+    list(finance.accounts).filter((a) => a.kind === 'credit').slice(0, MAX.cards).forEach((card) => {
       const bill = openBill(card, finance, today)
       if (bill) add('card', card.id, bill.due, `${card.name || 'Card'} bill`, `/dashboard/cards/${card.id}`, 3)
     })
