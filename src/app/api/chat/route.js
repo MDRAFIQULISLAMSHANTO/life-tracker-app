@@ -35,7 +35,7 @@ Respond with JSON only: {"reply": "your message to the user", "actions": [ ... ]
       parts: [{ text: String(m.content || '').slice(0, 4000) }],
     }))
 
-    const out = await gemini(gate.key, { system, contents, json: true, maxTokens: 1024, temperature: 0.5 })
+    const out = await gemini(gate.key, { system, contents, json: true, maxTokens: 2048, temperature: 0.5 })
     return Response.json({
       reply: String(out?.reply || '').trim() || 'Done.',
       actions: sanitizeActions(out?.actions, captureContext?.today),

@@ -39,7 +39,7 @@ Respond with JSON only: {"actions": [ ... ], "note": "one short sentence for the
       system,
       contents: [{ role: 'user', parts }],
       json: true,
-      maxTokens: isDoc ? 6000 : 800,
+      maxTokens: isDoc ? 6000 : 1200,
       temperature: 0.1,
     })
     return Response.json({

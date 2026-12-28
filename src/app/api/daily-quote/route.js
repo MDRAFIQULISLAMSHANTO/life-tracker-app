@@ -7,11 +7,9 @@
  * fails if the doc already exists — so a hundred people opening the app at 7am
  * still produce exactly one generation.
  */
+import { GEMINI_MODEL, gemini, geminiKey } from '../../../lib/aiServer'
 import { QUOTES_COLLECTION, appDateKey } from '../../../lib/contentPaths'
 import { contentDocRef, isAdminConfigured, verifyBearer } from '../../../lib/firebaseAdmin'
-
-const GEMINI_MODEL = 'gemini-3-flash-preview'
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`
 
 /**
  * Per-uid sliding window, matching the AI chat route. In-memory, so it is
@@ -46,32 +44,13 @@ Rules:
 - Respond with JSON only, no markdown fence: {"text": "...", "author": "..." or null, "theme": "one or two words"}`
 
 async function generateQuote(apiKey, dateKey) {
-  const res = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: 'user', parts: [{ text: `Today is ${dateKey}. Write today's quote.` }] }],
-      generationConfig: {
-        maxOutputTokens: 256,
-        temperature: 1,
-        responseMimeType: 'application/json',
-      },
-    }),
+  const parsed = await gemini(apiKey, {
+    system: SYSTEM_PROMPT,
+    contents: [{ role: 'user', parts: [{ text: `Today is ${dateKey}. Write today's quote.` }] }],
+    json: true,
+    maxTokens: 256,
+    temperature: 1,
   })
-
-  const data = await res.json()
-  if (!res.ok) {
-    throw new Error(data?.error?.message || `Gemini error ${res.status}`)
-  }
-
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-  let parsed
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    throw new Error('Model did not return JSON')
-  }
 
   const text = String(parsed?.text || '').trim()
   if (!text) throw new Error('Model returned an empty quote')
@@ -110,8 +89,8 @@ export async function POST(req) {
       return Response.json({ dateKey, quote: existing.data(), generated: false })
     }
 
-    const apiKey = process.env.GEMINI_API_KEY
-    if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    const apiKey = geminiKey()
+    if (!apiKey) {
       return Response.json({ error: 'GEMINI_API_KEY not configured on server.' }, { status: 500 })
     }
 

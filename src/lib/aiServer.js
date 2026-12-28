@@ -64,6 +64,12 @@ function overBudget(uid) {
   return null
 }
 
+/** The key, under either spelling: Vercel has it as `Gemini_api_key`. Null when it isn't set. */
+export function geminiKey() {
+  const key = process.env.GEMINI_API_KEY || process.env.Gemini_api_key
+  return key && key !== 'your_gemini_api_key_here' ? key : null
+}
+
 /** Auth + budget in one step. Returns `{ uid }` or `{ error: Response }`. */
 export async function budget(req) {
   const auth = req.headers.get('authorization') || ''
@@ -73,15 +79,19 @@ export async function budget(req) {
   if (!uid) return { error: Response.json({ error: 'Session expired. Sign in again.' }, { status: 401 }) }
   const limited = overBudget(uid)
   if (limited) return { error: Response.json({ error: limited }, { status: 429 }) }
-  const key = process.env.GEMINI_API_KEY || process.env.Gemini_api_key
-  if (!key || key === 'your_gemini_api_key_here') {
+  const key = geminiKey()
+  if (!key) {
     return { error: Response.json({ error: 'GEMINI_API_KEY is not configured on the server.' }, { status: 500 }) }
   }
   return { uid, key }
 }
 
+const THINKING_ROOM = 4096
+
 /**
  * One generateContent call. `json: true` asks for a JSON body and parses it.
+ * Gemini counts its hidden thinking as output, so the answer's `maxTokens` gets
+ * room on top. Without it, thinking used up the limit and cut the JSON short.
  * @returns {Promise<string|object>}
  */
 export async function gemini(key, { system, contents, json = false, maxTokens = 1024, temperature = 0.4 }) {
@@ -92,7 +102,8 @@ export async function gemini(key, { system, contents, json = false, maxTokens = 
       systemInstruction: { parts: [{ text: system }] },
       contents,
       generationConfig: {
-        maxOutputTokens: maxTokens,
+        maxOutputTokens: maxTokens + THINKING_ROOM,
+        thinkingConfig: { thinkingLevel: 'low' },
         temperature,
         ...(json ? { responseMimeType: 'application/json' } : {}),
       },
@@ -109,6 +120,8 @@ export async function gemini(key, { system, contents, json = false, maxTokens = 
   try {
     return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''))
   } catch {
+    // Never the text itself: it is about someone's money.
+    console.error('[AI] unreadable reply', { finish: data?.candidates?.[0]?.finishReason, blocked: data?.promptFeedback?.blockReason, thinking: data?.usageMetadata?.thoughtsTokenCount, answer: data?.usageMetadata?.candidatesTokenCount })
     const err = new Error('The AI reply could not be read. Try again.')
     err.status = 502
     throw err
