@@ -7,7 +7,7 @@ export default function robots() {
         userAgent: '*',
         allow: '/',
         // Private, per-user screens — nothing to index and nothing crawlable
-        disallow: ['/dashboard', '/api/', '/offline', '/i/'],
+        disallow: ['/dashboard', '/api/', '/offline', '/i/', '/invite/'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

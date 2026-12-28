@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   signInWithPopup,
   signInWithPhoneNumber,
   signOut as firebaseSignOut,
@@ -105,6 +106,23 @@ export function AuthProvider({ children }) {
     }
   }
 
+  /** Firebase sends the message itself; it is only needed to accept a project invite. */
+  const sendVerification = async () => {
+    try {
+      await sendEmailVerification(auth.currentUser)
+      return { error: null }
+    } catch (error) {
+      return { error: error.code === 'auth/too-many-requests' ? 'An email was sent recently. Wait a few minutes and try again.' : 'Could not send the email. Please try again.' }
+    }
+  }
+  /** Picks up an email address confirmed in another tab. */
+  const refreshUser = async () => {
+    try {
+      await auth?.currentUser?.reload()
+      await auth?.currentUser?.getIdToken(true)
+    } catch { /* offline: the next try picks it up */ }
+  }
+
   const value = {
     user,
     loading,
@@ -114,6 +132,8 @@ export function AuthProvider({ children }) {
     loginWithPhone,
     verifyOTP,
     logout,
+    sendVerification,
+    refreshUser,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

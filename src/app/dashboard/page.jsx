@@ -1,190 +1,64 @@
 'use client'
 
-import { useMemo, useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { Wallet, TrendingUp, TrendingDown, Percent } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import DailyQuoteCard from '../../components/dashboard/DailyQuoteCard'
-import SummaryCard from '../../components/dashboard/SummaryCard'
-import TodayEvents from '../../components/dashboard/TodayEvents'
-import TasksCard from '../../components/dashboard/TasksCard'
-import QuickNotes from '../../components/dashboard/QuickNotes'
-import RecentActivity from '../../components/dashboard/RecentActivity'
-import { formatCurrency } from '../../utils/formatters'
-import { useFinance, countsAsCashflow } from '../../context/FinanceContext'
+import { useFinance } from '../../context/FinanceContext'
 import { usePrivacy } from '../../context/PrivacyContext'
-import WalletCard from '../../components/dashboard/WalletCard'
-import LifeProgress from '../../components/dashboard/LifeProgress'
-import { useTheme } from '../../context/ThemeContext'
-import { CATEGORICAL, chartMode, moneyColors } from '../../lib/chartColors'
+import { useFinancePosition } from '../../hooks/useFinancePosition'
+import { useWorkSummary } from '../../hooks/useWorkSummary'
+import { formatSums } from '../../lib/invoice'
 import { ledgerHref } from '../../lib/links'
+import { formatCurrency } from '../../utils/formatters'
+import { useTeamProjects } from '../../modules/project/TeamProjectsContext'
+import { MODULE_ICONS } from '../../components/layout/moduleIcons'
+import { Card } from '../../components/ui'
+import Attention from '../../components/dashboard/Attention'
+import DailyQuoteCard from '../../components/dashboard/DailyQuoteCard'
+import LifeProgress from '../../components/dashboard/LifeProgress'
+import QuickNotes from '../../components/dashboard/QuickNotes'
+import TasksCard from '../../components/dashboard/TasksCard'
+import TodayEvents from '../../components/dashboard/TodayEvents'
 
-const ExpenseDonutChart = dynamic(() => import('../../components/charts/ExpenseDonutChart'), {
-  loading: () => <div className="glass-card animate-pulse" style={{ height: 300 }} />,
-  ssr: false,
-})
-const DailyTrendChart = dynamic(() => import('../../components/charts/DailyTrendChart'), {
-  loading: () => <div className="glass-card animate-pulse" style={{ height: 300 }} />,
-  ssr: false,
-})
-const MonthlyTrendChart = dynamic(() => import('../../components/charts/MonthlyTrendChart'), {
-  loading: () => <div className="glass-card animate-pulse" style={{ height: 300 }} />,
-  ssr: false,
-})
-const InsightRings = dynamic(() => import('../../components/charts/InsightRings'), {
-  loading: () => <div className="glass-card animate-pulse" style={{ height: 240 }} />,
-  ssr: false,
-})
-const TopCategoriesChart = dynamic(() => import('../../components/charts/TopCategoriesChart'), {
-  loading: () => <div className="glass-card animate-pulse" style={{ height: 240 }} />,
-  ssr: false,
-})
-const BudgetBarChart = dynamic(() => import('../../components/charts/BudgetBarChart'), {
-  loading: () => <div className="glass-card animate-pulse" style={{ height: 260 }} />,
-  ssr: false,
-})
-
-function buildDailyTrend(ledgerMonthKey, transactions) {
-  if (!ledgerMonthKey) return []
-  const [y, m] = ledgerMonthKey.split('-').map(Number)
-  if (!Number.isFinite(y) || !Number.isFinite(m)) return []
-  const daysInMonth = new Date(y, m, 0).getDate()
-  const rows = Array.from({ length: daysInMonth }, (_, i) => ({ date: String(i + 1), income: 0, expense: 0 }))
-  transactions
-    .filter((t) => t.date && String(t.date).slice(0, 7) === ledgerMonthKey && countsAsCashflow(t))
-    .forEach((t) => {
-      const day = parseInt(String(t.date).slice(8, 10), 10) - 1
-      if (day < 0 || day >= daysInMonth) return
-      const n = Number(t.amount || 0)
-      if (t.type === 'income') rows[day].income += n
-      else if (t.type === 'expense') rows[day].expense += n
-    })
-  return rows
+function ModuleCard({ id, title, href, stats, links }) {
+  const Icon = MODULE_ICONS[id]
+  return (
+    <Card as="section" className="flex flex-col gap-4" aria-label={title}>
+      <Link href={href} className="flex min-h-[44px] items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style={{ background: 'rgba(var(--accent-rgb),0.12)', color: 'var(--accent)' }}><Icon className="h-5 w-5" aria-hidden /></span>
+        <span className="flex-1 text-lg font-extrabold" style={{ color: 'var(--text-1)' }}>{title}</span>
+        <span className="inline-flex items-center gap-1 text-sm font-bold" style={{ color: 'var(--accent)' }}>Open <ArrowRight className="h-4 w-4" aria-hidden /></span>
+      </Link>
+      <div className="grid grid-cols-2 gap-2">
+        {stats.map((s) => (
+          <Link key={s.label} href={s.href} className="min-w-0 rounded-xl p-3 hover:opacity-90" style={{ background: 'var(--input-bg)' }}>
+            <span className="block text-xs font-semibold" style={{ color: 'var(--text-2)' }}>{s.label}</span>
+            <span className="block break-words text-base font-extrabold tabular-nums" style={{ color: s.tone || 'var(--text-1)' }}>{s.value}</span>
+          </Link>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {links.map(([label, to]) => (
+          <Link key={to} href={to} className="inline-flex min-h-[40px] items-center rounded-xl px-3 text-sm font-bold hover:opacity-80" style={{ border: '1px solid var(--card-border)', color: 'var(--text-1)' }}>{label}</Link>
+        ))}
+      </div>
+    </Card>
+  )
 }
 
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-function shiftMonthKey(monthKey, delta) {
-  const [y, m] = monthKey.split('-').map(Number)
-  const d = new Date(y, m - 1 + delta, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
-
-/** Income/expense totals for `count` months ending at (and including) monthKey. */
-function buildMonthlyTrend(monthKey, transactions, count = 6) {
-  if (!/^\d{4}-\d{2}$/.test(monthKey || '')) return []
-  const keys = Array.from({ length: count }, (_, i) => shiftMonthKey(monthKey, i - count + 1))
-  const rows = new Map(keys.map((k) => {
-    const [y, m] = k.split('-').map(Number)
-    return [k, { key: k, label: MONTH_SHORT[m - 1], fullLabel: `${MONTH_SHORT[m - 1]} ${y}`, income: 0, expense: 0 }]
-  }))
-  transactions.forEach((t) => {
-    const row = rows.get(String(t.date || '').slice(0, 7))
-    if (!row || !countsAsCashflow(t)) return
-    const n = Number(t.amount || 0)
-    if (t.type === 'income') row.income += n
-    else if (t.type === 'expense') row.expense += n
-  })
-  return [...rows.values()]
-}
-
-function cumulative(values) {
-  let run = 0
-  return values.map((v) => (run += v))
-}
-
+/** The way in: today, what needs doing, and a door to each module. */
 export default function DashboardPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
-  const {
-    currency, ledgerMonthKey, transactionsInLedgerMonth,
-    monthIncome, monthExpense, monthNet, viewTotalBalance: totalBalance, viewBalances: accountBalances, isCurrentMonth,
-    expenseByCategory, budgetRowsFull, transactions,
-  } = useFinance()
-  const { revealed } = usePrivacy()
-  const { theme } = useTheme()
-  const money = moneyColors(theme)
-  const palette = CATEGORICAL[chartMode(theme)]
-  const statsRef = useRef(null)
-  const chartsRef = useRef(null)
-
-  useEffect(() => {
-    if (!user || loading) return
-    import('gsap').then(({ gsap: g }) => {
-      const tl = g.timeline({ defaults: { ease: 'power3.out' } })
-      if (statsRef.current?.children) {
-        tl.fromTo(Array.from(statsRef.current.children), { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08 })
-      }
-      if (chartsRef.current?.children) {
-        tl.fromTo(Array.from(chartsRef.current.children), { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.1 }, '-=0.2')
-      }
-    }).catch(() => {})
-  }, [user, loading])
-
-  const expenseData = useMemo(() =>
-    Object.entries(expenseByCategory).filter(([, v]) => v > 0).map(([name, value]) => ({ name, value })),
-    [expenseByCategory]
-  )
-  const dailyTrendData = useMemo(() => buildDailyTrend(ledgerMonthKey, transactions), [ledgerMonthKey, transactions])
-  const recentActivities = useMemo(() =>
-    transactionsInLedgerMonth
-      .filter((t) => t.type === 'income' || t.type === 'expense')
-      .sort((a, b) => new Date(b.date) - new Date(a.date))
-      .slice(0, 10)
-      .map((t) => ({
-        id: t.id, type: t.type,
-        href: ledgerHref({ month: String(t.date).slice(0, 7), q: t.description || t.category }),
-        title: t.description || t.category || 'Transaction',
-        amount: t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0),
-        category: t.category, time: t.date,
-      })),
-    [transactionsInLedgerMonth]
-  )
-
-  const monthlyTrend = useMemo(() => buildMonthlyTrend(ledgerMonthKey, transactions), [ledgerMonthKey, transactions])
-
-  // Cumulative running totals give each summary card a "how the month built up" line.
-  const sparks = useMemo(() => ({
-    income: cumulative(dailyTrendData.map((d) => d.income)),
-    expense: cumulative(dailyTrendData.map((d) => d.expense)),
-    net: cumulative(dailyTrendData.map((d) => d.income - d.expense)),
-    savings: monthlyTrend.map((m) => (m.income > 0 ? Math.max(0, (m.income - m.expense) / m.income) : 0)),
-  }), [dailyTrendData, monthlyTrend])
-
-  const topCategoryRows = useMemo(() => {
-    if (!ledgerMonthKey) return []
-    const prevKey = shiftMonthKey(ledgerMonthKey, -1)
-    const prev = new Map()
-    transactions.forEach((t) => {
-      if (t.type !== 'expense' || !countsAsCashflow(t) || String(t.date || '').slice(0, 7) !== prevKey) return
-      const c = t.category || 'Other'
-      prev.set(c, (prev.get(c) || 0) + Number(t.amount || 0))
-    })
-    return expenseData.map((r) => ({ ...r, prev: prev.get(r.name) || 0 }))
-  }, [expenseData, transactions, ledgerMonthKey])
-
-  const monthClock = useMemo(() => {
-    const [y, m] = (ledgerMonthKey || '').split('-').map(Number)
-    const days = new Date(y, m, 0).getDate() || 30
-    const now = new Date()
-    const nowKey = now.getFullYear() * 12 + now.getMonth()
-    const viewKey = y * 12 + (m - 1)
-    if (viewKey < nowKey) return { progress: 100, label: 'Complete' }
-    if (viewKey > nowKey) return { progress: 0, label: 'Not started' }
-    return { progress: (now.getDate() / days) * 100, label: `Day ${now.getDate()} of ${days}` }
-  }, [ledgerMonthKey])
-
-  const monthName = (() => {
-    const [y, m] = (ledgerMonthKey || '').split('-').map(Number)
-    return isCurrentMonth ? 'This month' : `${MONTH_SHORT[(m || 1) - 1]} ${y}`
-  })()
-  const savingsRate = monthIncome > 0 ? Math.round((monthNet / monthIncome) * 100) : 0
-  // Only spending in categories that have a budget counts against it.
-  const budgeted = budgetRowsFull.filter((r) => Number(r.budget) > 0)
-  const totalBudget = budgeted.reduce((s, r) => s + Number(r.budget), 0)
-  const budgetUsed = totalBudget > 0 ? (budgeted.reduce((s, r) => s + Number(r.spent || 0), 0) / totalBudget) * 100 : 0
+  const { currency, ledgerMonthKey, monthIncome, monthExpense, monthNet, isCurrentMonth } = useFinance()
+  const { mask } = usePrivacy()
+  const position = useFinancePosition()
+  const work = useWorkSummary()
+  const team = useTeamProjects()
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login')
@@ -202,96 +76,43 @@ export default function DashboardPage() {
   }
   if (!user) return null
 
-  const budgetChartRows = budgetRowsFull.filter((r) => r.budget > 0 || r.spent > 0)
+  const m = (v) => mask(formatCurrency(v, currency))
+  const [y, mo] = (ledgerMonthKey || '').split('-').map(Number)
+  const monthName = isCurrentMonth ? 'This month' : `${MONTHS[(mo || 1) - 1]} ${y}`
+  const savingsRate = monthIncome > 0 ? Math.round((monthNet / monthIncome) * 100) : 0
 
   return (
     <div className="space-y-5 sm:space-y-6">
-
       <DailyQuoteCard />
 
-      {/* Row 1 — Hero + Stats */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
+      <Attention items={[...work.attention, ...position.attention]} />
 
-        {/* Wallet Balance Card */}
-        <div className="lg:col-span-1">
-          <WalletCard
-            accountBalances={accountBalances}
-            totalBalance={totalBalance}
-            currency={currency}
-            formatCurrency={formatCurrency}
-            monthNet={monthNet}
-            monthIncome={monthIncome}
-            periodLabel={isCurrentMonth ? 'this month' : `in ${monthName}`}
-          />
-        </div>
-
-        {/* Stats Grid */}
-        <div ref={statsRef} className="lg:col-span-2 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 content-start">
-          <SummaryCard title="Monthly Income" value={formatCurrency(monthIncome, currency)}
-            change={monthName} changeType="neutral" icon={TrendingUp}
-            spark={sparks.income} sparkColor={money.income} href={ledgerHref({ month: ledgerMonthKey, type: 'income' })} />
-          <SummaryCard title="Monthly Expense" value={formatCurrency(monthExpense, currency)}
-            change={monthName} changeType="neutral" icon={TrendingDown}
-            spark={sparks.expense} sparkColor={money.expense} href={ledgerHref({ month: ledgerMonthKey, type: 'expense' })} />
-          <SummaryCard title="Monthly Net" value={formatCurrency(monthNet, currency)}
-            change={monthNet >= 0 ? 'Surplus' : 'Deficit'}
-            changeType={monthNet >= 0 ? 'positive' : 'negative'} icon={Wallet}
-            spark={sparks.net} sparkColor={palette[6]} href={ledgerHref({ month: ledgerMonthKey })} />
-          <SummaryCard title="Savings Rate" value={`${Math.max(0, savingsRate)}%`}
-            change="of income"
-            changeType={savingsRate >= 20 ? 'positive' : savingsRate < 0 ? 'negative' : 'neutral'}
-            icon={Percent}
-            spark={sparks.savings} sparkColor={palette[3]} href="/dashboard/forecast" />
-        </div>
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+        <ModuleCard id="accounting" title="Accounting" href="/dashboard/money"
+          stats={[
+            { label: 'Cash and bank', value: m(position.cash), href: '/dashboard/accounts' },
+            { label: 'Net worth', value: m(position.netWorth), href: '/dashboard/money' },
+            { label: `Income · ${monthName}`, value: m(monthIncome), tone: 'var(--success)', href: ledgerHref({ month: ledgerMonthKey, type: 'income' }) },
+            { label: `Expense · ${monthName}`, value: m(monthExpense), tone: 'var(--danger)', href: ledgerHref({ month: ledgerMonthKey, type: 'expense' }) },
+          ]}
+          links={[['Ledger', '/dashboard/ledger'], ['Budget', '/dashboard/budget'], ['Loans', '/dashboard/loans'], ['Reports', '/dashboard/reports']]} />
+        <ModuleCard id="project" title="Projects" href="/dashboard/work"
+          stats={[
+            { label: 'Active projects', value: work.active.length + team.projects.filter((p) => p.status === 'active').length, href: '/dashboard/projects?status=active' },
+            { label: 'Open tasks', value: work.openTasks.length, href: '/dashboard/work#tasks' },
+            { label: 'Clients owe you', value: mask(formatSums(work.due, currency)), href: '/dashboard/invoices?status=unpaid' },
+            { label: 'Overdue invoices', value: work.overdue.length, tone: work.overdue.length ? 'var(--danger)' : undefined, href: '/dashboard/invoices?status=overdue' },
+          ]}
+          links={[['All projects', '/dashboard/projects'], ['Invoices', '/dashboard/invoices'], ['Clients', '/dashboard/clients']]} />
       </div>
 
       <LifeProgress savingsRate={savingsRate} monthName={monthName} />
 
-      {/* Row 2 — Reminders / Events / Notes */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
         <TodayEvents />
         <TasksCard />
         <QuickNotes />
       </div>
-
-      {/* Rows 3-4 — Charts. Their axes and tooltips print exact figures, so the
-          wallet's eye blurs them too rather than leaving a hole in the guard. */}
-      <div
-        aria-hidden={!revealed}
-        style={{
-          filter: revealed ? 'none' : 'blur(9px)',
-          pointerEvents: revealed ? 'auto' : 'none',
-          transition: 'filter 0.3s ease',
-        }}
-        className="space-y-5 sm:space-y-6"
-      >
-        <div ref={chartsRef} className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
-          <DailyTrendChart data={dailyTrendData} onSelect={() => router.push(ledgerHref({ month: ledgerMonthKey }))} />
-          <ExpenseDonutChart data={expenseData} subtitle="By category · tap to see entries"
-            onSelect={(name) => router.push(ledgerHref({ month: ledgerMonthKey, type: 'expense', category: name }))} />
-          <MonthlyTrendChart data={monthlyTrend} currency={currency} subtitle="Income vs expense by month · tap a month"
-            onSelect={(row) => router.push(ledgerHref({ month: row.key }))} />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 lg:gap-5">
-            <InsightRings
-              savingsRate={savingsRate}
-              budgetUsed={budgetUsed}
-              totalBudget={totalBudget}
-              monthProgress={monthClock.progress}
-              dayLabel={monthClock.label}
-            />
-            <TopCategoriesChart rows={topCategoryRows}
-              onSelect={(name) => router.push(ledgerHref({ month: ledgerMonthKey, type: 'expense', category: name }))} />
-          </div>
-        </div>
-
-        {budgetChartRows.length > 0 && (
-          <BudgetBarChart rows={budgetChartRows} currency={currency}
-            onSelect={(row) => router.push(ledgerHref({ month: ledgerMonthKey, type: 'expense', category: row.category }))} />
-        )}
-      </div>
-
-      {/* Row 5 — Recent Activity */}
-      <RecentActivity activities={recentActivities} />
     </div>
   )
 }

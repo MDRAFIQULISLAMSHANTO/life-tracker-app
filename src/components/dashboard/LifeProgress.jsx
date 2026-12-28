@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import { ChevronRight, FolderKanban, ListChecks, Repeat, Wallet } from 'lucide-react'
+import { ChevronRight, ListChecks, Repeat, Target, Wallet } from 'lucide-react'
 import { useGrowth } from '../../context/GrowthContext'
 import { useDashboardToday } from '../../context/DashboardTodayContext'
 import { lifeSnapshot } from '../../lib/progress'
@@ -24,7 +24,7 @@ function Tile({ href, icon: Icon, label, children }) {
 }
 
 /**
- * The whole of life on one row — habits, tasks, projects and money — each
+ * The whole of life on one row — habits, tasks, goals and savings — each
  * tile opening the page it summarises.
  */
 export default function LifeProgress({ savingsRate = 0, monthName = 'This month' }) {
@@ -56,7 +56,7 @@ export default function LifeProgress({ savingsRate = 0, monthName = 'This month'
           </div>
         </Tile>
 
-        <Tile href="/dashboard/tasks" icon={ListChecks} label="Tasks">
+        <Tile href={tasksOverdue.length ? '/dashboard/tasks?filter=overdue' : '/dashboard/tasks'} icon={ListChecks} label="Tasks">
           <p className="text-base font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>
             {tasksDueToday.length} due today
           </p>
@@ -65,7 +65,7 @@ export default function LifeProgress({ savingsRate = 0, monthName = 'This month'
           </p>
         </Tile>
 
-        <Tile href="/dashboard/growth" icon={FolderKanban} label="Projects">
+        <Tile href="/dashboard/growth" icon={Target} label="Goals">
           {projects.length ? (
             <>
               <p className="text-base font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{snap.avgProject}% avg</p>
@@ -81,11 +81,11 @@ export default function LifeProgress({ savingsRate = 0, monthName = 'This month'
               </div>
             </>
           ) : (
-            <p className="text-[11px]" style={{ color: 'var(--text-2)' }}>Add a project to track it here</p>
+            <p className="text-[11px]" style={{ color: 'var(--text-2)' }}>Add a goal to track it here</p>
           )}
         </Tile>
 
-        <Tile href="/dashboard/money" icon={Wallet} label="Money">
+        <Tile href="/dashboard/money" icon={Wallet} label="Savings">
           <p className="text-base font-extrabold tabular-nums" style={{ color: savingsRate >= 20 ? 'var(--success)' : savingsRate < 0 ? 'var(--danger)' : 'var(--text-1)' }}>
             {Math.round(savingsRate)}% saved
           </p>

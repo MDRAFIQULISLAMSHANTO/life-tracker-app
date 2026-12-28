@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Check, FolderKanban, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -13,6 +13,8 @@ import { formatInvoiceDate, formatSums, invoiceMoney, invoiceTotals } from '../.
 import { TaskFormSheet, dueMeta, sortTasks } from '../../../../components/dashboard/TaskBits'
 import { Badge, Button, Card, EmptyState, Input, StatTile } from '../../../../components/ui'
 import InvoiceList from '../../../../components/work/InvoiceList'
+import { TEAM_ID } from '../../../../modules/project/fields'
+import TeamProjectPage from '../../../../modules/project/TeamProjectPage'
 import { InvoiceFormSheet, ProjectFormSheet } from '../../../../components/work/WorkForms'
 
 const COLUMNS = [
@@ -72,6 +74,13 @@ function TaskBoard({ projectId, tasks }) {
 
 export default function ProjectPage() {
   const { id } = useParams()
+  const { user, loading } = useAuth()
+  if (!TEAM_ID.test(id)) return <OwnProject id={id} />
+  if (loading || !user) return null
+  return <Suspense fallback={null}><TeamProjectPage key={id} id={id} /></Suspense>
+}
+
+function OwnProject({ id }) {
   const router = useRouter()
   const { user, loading } = useAuth()
   const { projects, clients, invoices, hydrated, saveProject, deleteProject } = useWork()

@@ -1,16 +1,19 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Plus, Menu, Sun, Moon, Cloud, LayoutDashboard } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useFinance } from '../../context/FinanceContext'
 import { getCurrencySymbol } from '../../utils/formatters'
 import { useQuickAdd } from '../../context/QuickAddContext'
 import { useTheme } from '../../context/ThemeContext'
+import { moduleFor } from '../../lib/modules'
 import Logo from '../common/Logo'
 
 function TopBar({ onMenuClick }) {
   const router = useRouter()
+  // Projects and invoices aren't filtered by ledger month, so the picker would mislead there.
+  const showMonth = moduleFor(usePathname()).id !== 'project'
   const { user } = useAuth()
   const { currency, ledgerMonthKey, shiftLedgerMonth, setLedgerMonthKey, isCurrentMonth, today } = useFinance()
   const { openQuickAdd } = useQuickAdd()
@@ -41,8 +44,10 @@ function TopBar({ onMenuClick }) {
             <Menu className="h-5 w-5" />
           </button>
 
+          {!showMonth && <span className="truncate text-sm font-extrabold" style={{ color: 'var(--text-1)' }}>Projects</span>}
+
           {/* Month selector */}
-          <div className="flex items-center gap-1 px-2 py-1.5 rounded-xl" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+          {showMonth && <div className="flex items-center gap-1 px-2 py-1.5 rounded-xl" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
             <button
               onClick={() => shiftLedgerMonth(-1)}
               className="rounded-lg p-1 transition-colors hover:opacity-70"
@@ -70,8 +75,8 @@ function TopBar({ onMenuClick }) {
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-          </div>
-          {!isCurrentMonth && today && (
+          </div>}
+          {showMonth && !isCurrentMonth && today && (
             <button type="button" onClick={() => setLedgerMonthKey(today.slice(0, 7))}
               className="flex-shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold"
               style={{ background: 'rgba(var(--accent-rgb),0.1)', color: 'var(--accent)' }}>

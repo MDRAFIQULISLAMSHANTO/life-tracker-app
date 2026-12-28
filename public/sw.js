@@ -1,6 +1,6 @@
 // Livio Service Worker — offline shell, asset cache, local notifications
 
-const VERSION = 'livio-v4'
+const VERSION = 'livio-v5'
 const SHELL_CACHE = `${VERSION}-shell`
 const ASSET_CACHE = `${VERSION}-assets`
 const OFFLINE_URL = '/offline'
@@ -45,7 +45,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/')) return
   // Client invoice links must stop working once turned off, so never keep a copy.
-  if (url.pathname.startsWith('/i/')) return
+  if (url.pathname.startsWith('/i/') || url.pathname.startsWith('/invite/')) return
   if (url.href.includes('firestore') || url.href.includes('googleapis')) return
 
   // Navigations: network-first, fall back to the cached page, then /offline.

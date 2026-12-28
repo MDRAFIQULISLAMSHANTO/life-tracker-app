@@ -3,31 +3,23 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import {
-  ArrowLeftRight,
-  LayoutDashboard,
-  ListChecks,
-  Moon,
-  Plus,
-  ScanLine,
-  Sparkles,
-  TrendingDown,
-  TrendingUp,
-  Wallet,
-} from 'lucide-react'
+import { ArrowLeftRight, Home, Plus, ScanLine, TrendingDown, TrendingUp } from 'lucide-react'
 import { useFinance } from '../../context/FinanceContext'
 import { formatCurrency } from '../../utils/formatters'
 import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
 import CaptureSheet from '../ai/CaptureSheet'
+import { isActivePath, moduleFor, moduleItems } from '../../lib/modules'
+import { ICONS } from './moduleIcons'
 import { useToast } from '../../context/ToastContext'
 
-const TABS = [
-  { href: '/dashboard', label: 'Home', Icon: LayoutDashboard },
-  { href: '/dashboard/tasks', label: 'Tasks', Icon: ListChecks },
-  { href: '/dashboard/money', label: 'Money', Icon: Wallet },
-  { href: '/dashboard/growth', label: 'Growth', Icon: Sparkles },
-  { href: '/dashboard/plan', label: 'Plan', Icon: Moon },
-]
+/** Home always comes first, so every module is at most two taps away. */
+function tabsFor(current) {
+  const items = moduleItems(current)
+  const tabs = items.filter((i) => i.tab).map((i) => ({ href: i.path, label: i.short || i.label, Icon: ICONS[i.icon] }))
+  const home = { href: '/dashboard', label: 'Home', Icon: Home }
+  if (current.id === 'main') return [home, ...tabs]
+  return [home, { href: current.home, label: 'Dashboard', Icon: ICONS.dashboard }, ...tabs].slice(0, 5)
+}
 
 function TransactionForm({ type, onClose }) {
   const { incomeCategories, expenseCategories, accounts, addTransaction, deleteTransaction, currency, defaultEntryDate } = useFinance()
@@ -162,15 +154,7 @@ export default function MobileTabBar() {
     else setModal(action.id)
   }
 
-  // A tab stays lit across its section, so you always know where you are.
-  const SECTIONS = {
-    '/dashboard/money': ['/dashboard/money', '/dashboard/ledger', '/dashboard/accounts', '/dashboard/cards', '/dashboard/budget', '/dashboard/loans', '/dashboard/recurring', '/dashboard/forecast', '/dashboard/reports', '/dashboard/projects', '/dashboard/invoices', '/dashboard/clients'],
-    '/dashboard/growth': ['/dashboard/growth', '/dashboard/habits', '/dashboard/goals'],
-  }
-  const isActive = (href) => {
-    if (href === '/dashboard') return pathname === href
-    return (SECTIONS[href] || [href]).some((p) => pathname === p || pathname.startsWith(`${p}/`))
-  }
+  const tabs = tabsFor(moduleFor(pathname))
 
   return (
     <>
@@ -262,8 +246,8 @@ export default function MobileTabBar() {
         }}
       >
         <div className="mx-auto flex max-w-lg items-stretch justify-around">
-          {TABS.map(({ href, label, Icon }) => {
-            const active = isActive(href)
+          {tabs.map(({ href, label, Icon }) => {
+            const active = isActivePath(pathname, href)
             return (
               <Link
                 key={href}

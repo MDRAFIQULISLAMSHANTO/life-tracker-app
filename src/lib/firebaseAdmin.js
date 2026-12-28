@@ -36,6 +36,8 @@ function loadServiceAccount() {
 function adminApp() {
   const existing = getApps().find((a) => a.name === APP_NAME)
   if (existing) return existing
+  // Emulator tests: a made-up project, never the real credentials.
+  if (process.env.FIRESTORE_EMULATOR_HOST) return initializeApp({ projectId: 'demo-livio' }, APP_NAME)
   const serviceAccount = loadServiceAccount()
   if (!serviceAccount) return null
   return initializeApp(
@@ -56,7 +58,7 @@ export function adminDb() {
 
 /**
  * Verify a Firebase ID token from an Authorization: Bearer header.
- * @returns {Promise<{ uid: string, email: string | null } | null>}
+ * @returns {Promise<{ uid: string, email: string | null, name: string } | null>}
  */
 export async function verifyBearer(request) {
   const header = request.headers.get('authorization') || ''
@@ -66,11 +68,23 @@ export async function verifyBearer(request) {
   if (!app) return null
   try {
     const decoded = await getAuth(app).verifyIdToken(token)
-    return { uid: decoded.uid, email: decoded.email || null }
+    return { uid: decoded.uid, email: decoded.email || null, name: String(decoded.name || decoded.email?.split('@')[0] || 'Someone').slice(0, 100) }
   } catch (e) {
     console.warn('[admin] token verification failed:', e?.message || e)
     return null
   }
+}
+
+export function adminAuth() {
+  const app = adminApp()
+  if (!app) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set')
+  return getAuth(app)
+}
+
+/** The user's email in lower case, or null while it isn't confirmed. */
+export async function verifiedEmail(uid) {
+  const u = await adminAuth().getUser(uid)
+  return u.emailVerified && u.email ? u.email.toLowerCase() : null
 }
 
 /** Firestore doc ref for a shared-content path, e.g. (['content','quotes','daily'], '2026-08-09'). */

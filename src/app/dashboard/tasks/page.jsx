@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { AlertTriangle, CalendarDays, CheckCircle2, ListChecks, Plus } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useDashboardToday } from '../../../context/DashboardTodayContext'
@@ -22,7 +23,13 @@ const FILTERS = [
   { value: 'all', label: 'All' },
 ]
 
+// useSearchParams needs a Suspense boundary on a statically rendered route.
 export default function TasksPage() {
+  return <Suspense fallback={null}><Tasks /></Suspense>
+}
+
+function Tasks() {
+  const linkFilter = useSearchParams().get('filter')
   const { user, loading } = useAuth()
   const { tasks, addTask } = useDashboardToday()
   const [quick, setQuick] = useState('')
@@ -30,6 +37,7 @@ export default function TasksPage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const counts = useTaskCounts(tasks)
+  useEffect(() => { if (FILTERS.some((f) => f.value === linkFilter)) setFilter(linkFilter) }, [linkFilter])
 
   const visible = useMemo(() => {
     const today = todayISO()

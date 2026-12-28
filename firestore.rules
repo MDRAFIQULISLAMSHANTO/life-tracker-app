@@ -38,6 +38,47 @@ service cloud.firestore {
     // would re-open the library pages above no matter how strict that rule is.
     // Anything under content/ not matched above is denied by default.
 
+    // Team projects. Browsers only read; every write goes through the API,
+    // which checks access and adds a history entry in the same transaction.
+    // Not listed here (so closed to every browser): invites, superuserLog, and any project area that isn't built yet.
+    function isSuper() {
+      return request.auth != null && exists(/databases/$(database)/documents/superusers/$(request.auth.uid));
+    }
+    function member(pid) {
+      return get(/databases/$(database)/documents/projects/$(pid)/members/$(request.auth.uid)).data;
+    }
+    function canRead(pid, area) {
+      return request.auth != null && member(pid).status == 'active' && member(pid).perms[area].read == true;
+    }
+    match /superusers/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /projects/{pid} {
+      // Only the owner sees it once it is in the trash.
+      allow read: if isSuper()
+                  || (request.auth != null
+                      && request.auth.uid in resource.data.memberIds
+                      && (resource.data.trashed == false || resource.data.ownerId == request.auth.uid));
+      allow write: if false;
+
+      match /members/{uid} {
+        allow get: if request.auth != null && request.auth.uid == uid;
+        allow read: if canRead(pid, 'members') || isSuper();
+        allow write: if false;
+      }
+      match /activity/{id} {
+        // Lists must ask for one area at a time, and for the person's own
+        // entries when that is all they may see.
+        allow read: if isSuper()
+                    || (canRead(pid, 'history')
+                        && ((resource.data.area == 'project' && canRead(pid, 'project'))
+                            || (resource.data.area == 'members' && canRead(pid, 'members')))
+                        && (member(pid).perms.history.scope == 'all' || resource.data.actorId == request.auth.uid));
+        allow write: if false;
+      }
+    }
+
     // Legacy trackers — kept read/write for their OWNER only so the one-time
     // migration into the growth payload can still read them. Previously these
     // granted every signed-in user access to every other user's rows.

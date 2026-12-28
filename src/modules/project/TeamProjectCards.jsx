@@ -1,0 +1,23 @@
+'use client'
+
+import Link from 'next/link'
+import { Badge } from '../../components/ui'
+import { todayKey } from '../../lib/growthMath'
+import { formatInvoiceDate } from '../../lib/invoice'
+import { TEAM_STATUS } from './fields'
+
+export default function TeamProjectCard({ project: p }) {
+  const late = p.status !== 'done' && p.dueDate && p.dueDate < todayKey()
+  return (
+    <Link href={`/dashboard/projects/${p.id}`} className="glass-card !p-4 flex flex-col gap-3">
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0 truncate text-base font-extrabold" style={{ color: 'var(--text-1)' }}>{p.name}</span>
+        <span className="flex shrink-0 gap-1"><Badge color="var(--text-2)">Team</Badge><Badge color={TEAM_STATUS[p.status].color}>{TEAM_STATUS[p.status].label}</Badge></span>
+      </span>
+      <span className="flex justify-between gap-2 text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
+        <span>{p.memberIds.length} {p.memberIds.length === 1 ? 'person' : 'people'}</span>
+        {p.dueDate && <span style={{ color: late ? 'var(--danger)' : undefined }}>{late ? 'Late · ' : 'Due '}{formatInvoiceDate(p.dueDate)}</span>}
+      </span>
+    </Link>
+  )
+}

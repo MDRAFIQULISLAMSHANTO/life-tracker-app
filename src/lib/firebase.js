@@ -1,6 +1,7 @@
 import { initializeApp, getApps } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { connectAuthEmulator, getAuth, GoogleAuthProvider } from "firebase/auth";
 import {
+  connectFirestoreEmulator,
   initializeFirestore,
   getFirestore,
   persistentLocalCache,
@@ -46,6 +47,12 @@ try {
 } catch (e) {
   if (typeof window !== 'undefined') console.warn('[sync] Firestore: persistent cache failed, using memory cache', e?.message || e)
   db = getFirestore(app)
+}
+
+// Tests only: a throwaway local database instead of the real one.
+if (process.env.NEXT_PUBLIC_USE_EMULATORS === '1' && !auth.emulatorConfig) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
 }
 
 export { db }

@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { FileText, Plus, Settings2 } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance } from '../../../context/FinanceContext'
@@ -13,7 +13,15 @@ import { Button, Card, EmptyState, Input, PageHeader, Select, StatTile } from '.
 import InvoiceList from '../../../components/work/InvoiceList'
 import { InvoiceFormSheet, ProfileFormSheet } from '../../../components/work/WorkForms'
 
+// useSearchParams needs a Suspense boundary on a statically rendered route.
 export default function InvoicesPage() {
+  return <Suspense fallback={null}><Invoices /></Suspense>
+}
+
+const UNPAID = ['sent', 'partial', 'overdue']
+
+function Invoices() {
+  const params = useSearchParams()
   const router = useRouter()
   const { user, loading } = useAuth()
   const { currency } = useFinance()
@@ -23,13 +31,17 @@ export default function InvoicesPage() {
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
   const today = todayKey()
+  const linkStatus = params.get('status') || 'all'
+  const linkQuery = params.get('q') || ''
+  // Dashboards link here with a filter already chosen.
+  useEffect(() => { setFilter(linkStatus === 'unpaid' || INVOICE_STATUS[linkStatus] ? linkStatus : 'all'); setQ(linkQuery) }, [linkStatus, linkQuery])
 
   const rows = useMemo(() => invoices.map((i) => ({ i, status: invoiceStatus(i, today), t: invoiceTotals(i) })), [invoices, today])
   const visible = rows
-    .filter((r) => (filter === 'all' || r.status === filter) && `${r.i.number} ${r.i.title} ${r.i.billTo.name} ${clientName(r.i.billTo)}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((r) => (filter === 'all' || r.status === filter || (filter === 'unpaid' && UNPAID.includes(r.status))) && `${r.i.number} ${r.i.title} ${r.i.billTo.name} ${clientName(r.i.billTo)}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => b.i.issueDate.localeCompare(a.i.issueDate) || b.i.number.localeCompare(a.i.number))
     .map((r) => r.i)
-  const open = rows.filter((r) => ['sent', 'partial', 'overdue'].includes(r.status))
+  const open = rows.filter((r) => UNPAID.includes(r.status))
   const sum = (list) => mask(formatSums(list, currency))
   const dueOf = (list) => list.map((r) => ({ currency: r.i.currency, amount: r.t.balance }))
   const overdue = open.filter((r) => r.status === 'overdue')
@@ -67,6 +79,7 @@ export default function InvoicesPage() {
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search client or number" aria-label="Search invoices" />
               <Select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status" style={{ width: 'auto' }}>
                 <option value="all">All</option>
+                <option value="unpaid">Unpaid</option>
                 {Object.entries(INVOICE_STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
               </Select>
             </div>

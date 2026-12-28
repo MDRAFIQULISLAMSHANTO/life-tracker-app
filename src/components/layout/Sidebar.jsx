@@ -4,73 +4,10 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import Logo from '../common/Logo'
 
-import {
-  LayoutDashboard,
-  Wallet,
-  TrendingUp,
-  TrendingDown,
-  FileText,
-  Target,
-  Settings,
-  HelpCircle,
-  X,
-  Repeat,
-  Sparkles,
-  Moon,
-  PieChart,
-  Landmark,
-  ListChecks,
-  Repeat2,
-  ArrowLeftRight,
-  CalendarRange,
-  LayoutGrid,
-  FolderKanban,
-  Receipt,
-  Users,
-} from 'lucide-react'
-
-const navGroups = [
-  {
-    label: 'Overview',
-    items: [
-      { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-      { icon: ListChecks, label: 'Tasks', path: '/dashboard/tasks' },
-    ],
-  },
-  {
-    label: 'Money',
-    items: [
-      { icon: LayoutGrid, label: 'Overview', path: '/dashboard/money' },
-      { icon: Wallet, label: 'Accounts', path: '/dashboard/accounts' },
-      { icon: ArrowLeftRight, label: 'Ledger', path: '/dashboard/ledger' },
-      { icon: Landmark, label: 'Loans', path: '/dashboard/loans' },
-      { icon: PieChart, label: 'Budget', path: '/dashboard/budget' },
-      { icon: Repeat2, label: 'Recurring', path: '/dashboard/recurring' },
-      { icon: CalendarRange, label: 'Forecast', path: '/dashboard/forecast' },
-    ],
-  },
-  {
-    label: 'Work',
-    items: [
-      { icon: FolderKanban, label: 'Projects', path: '/dashboard/projects' },
-      { icon: Receipt, label: 'Invoices', path: '/dashboard/invoices' },
-      { icon: Users, label: 'Clients', path: '/dashboard/clients' },
-    ],
-  },
-  {
-    label: 'Growth',
-    items: [
-      { icon: Sparkles, label: 'Growth', path: '/dashboard/growth' },
-      { icon: Repeat, label: 'Habits', path: '/dashboard/habits' },
-      { icon: Target, label: 'Goals', path: '/dashboard/goals' },
-      { icon: Moon, label: 'Daily plan', path: '/dashboard/plan' },
-    ],
-  },
-  {
-    label: 'More',
-    items: [{ icon: FileText, label: 'Reports', path: '/dashboard/reports' }],
-  },
-]
+import { HelpCircle, Settings, X } from 'lucide-react'
+import { isActivePath, moduleFor } from '../../lib/modules'
+import { ICONS } from './moduleIcons'
+import ModuleSwitcher from './ModuleSwitcher'
 
 function Sidebar({ isOpen, onToggle }) {
   const pathname = usePathname()
@@ -81,8 +18,7 @@ function Sidebar({ isOpen, onToggle }) {
     }
   }
 
-  const isActivePath = (path) =>
-    path === '/dashboard' ? pathname === path : pathname === path || pathname.startsWith(`${path}/`)
+  const current = moduleFor(pathname)
 
   return (
     <>
@@ -127,15 +63,16 @@ function Sidebar({ isOpen, onToggle }) {
 
         {/* Nav */}
         <nav className="scroll-touch min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-3 sm:p-4">
-          {navGroups.map((group) => (
+          <ModuleSwitcher onNavigate={handleNavClick} />
+          {current.groups.map((group) => (
             <div key={group.label}>
               <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
                 {group.label}
               </p>
               <div className="space-y-0.5">
                 {group.items.map((item) => {
-                  const Icon = item.icon
-                  const isActive = isActivePath(item.path)
+                  const Icon = ICONS[item.icon]
+                  const isActive = isActivePath(pathname, item.path)
                   return (
                     <Link
                       key={item.path}
