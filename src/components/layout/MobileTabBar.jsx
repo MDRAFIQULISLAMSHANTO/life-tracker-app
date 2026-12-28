@@ -164,7 +164,7 @@ export default function MobileTabBar() {
 
   // A tab stays lit across its section, so you always know where you are.
   const SECTIONS = {
-    '/dashboard/money': ['/dashboard/money', '/dashboard/ledger', '/dashboard/accounts', '/dashboard/cards', '/dashboard/budget', '/dashboard/loans', '/dashboard/recurring', '/dashboard/forecast', '/dashboard/reports'],
+    '/dashboard/money': ['/dashboard/money', '/dashboard/ledger', '/dashboard/accounts', '/dashboard/cards', '/dashboard/budget', '/dashboard/loans', '/dashboard/recurring', '/dashboard/forecast', '/dashboard/reports', '/dashboard/projects', '/dashboard/invoices', '/dashboard/clients'],
     '/dashboard/growth': ['/dashboard/growth', '/dashboard/habits', '/dashboard/goals'],
   }
   const isActive = (href) => {

@@ -9,6 +9,7 @@ import { ContentProvider } from '../../context/ContentContext'
 import { DashboardTodayProvider } from '../../context/DashboardTodayContext'
 import { PrivacyProvider } from '../../context/PrivacyContext'
 import { GrowthProvider } from '../../context/GrowthContext'
+import { WorkProvider } from '../../context/WorkContext'
 import { QuickAddProvider } from '../../context/QuickAddContext'
 import { ToastProvider } from '../../context/ToastContext'
 import ReminderRunner from '../../components/ReminderRunner'
@@ -28,6 +29,7 @@ export default function DashboardLayout({ children }) {
   return (
     <DashboardTodayProvider>
       <GrowthProvider>
+        <WorkProvider>
         {/* Shared live content (daily quote + study library) — dashboard only,
             so the marketing pages don't open Firestore listeners. */}
         <ContentProvider>
@@ -57,6 +59,7 @@ export default function DashboardLayout({ children }) {
         </QuickAddProvider>
         </PrivacyProvider>
         </ContentProvider>
+        </WorkProvider>
       </GrowthProvider>
     </DashboardTodayProvider>
   )

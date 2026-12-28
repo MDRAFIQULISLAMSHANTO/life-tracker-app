@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useFinance } from '../../../context/FinanceContext'
 import { useDashboardToday } from '../../../context/DashboardTodayContext'
 import { useGrowth } from '../../../context/GrowthContext'
+import { useWork } from '../../../context/WorkContext'
 import { downloadAccountExport, downloadTransactionsCsv } from '../../../lib/exportData'
 import CategoryManager from '../../../components/finance/CategoryManager'
 import { LEATHER_THEMES } from '../../../components/dashboard/WalletCard'
@@ -125,6 +126,7 @@ export default function SettingsPage() {
   const { resetDashboardForMonth, loadDemoAgenda, events, tasks, notes } = useDashboardToday()
   // Full context objects, for the "download everything" export.
   const growth = useGrowth()
+  const work = useWork()
   const finance = useFinance()
 
   const [walletTheme, setWalletTheme] = useState(3)
@@ -376,6 +378,7 @@ export default function SettingsPage() {
                   finance,
                   agenda: { events, tasks, notes },
                   growth,
+                  work,
                 })
                 setMsg('Export downloaded.')
                 setTimeout(() => setMsg(''), 4000)

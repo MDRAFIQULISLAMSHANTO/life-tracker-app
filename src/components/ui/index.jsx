@@ -417,11 +417,13 @@ export function Sheet({ open, onClose, title, children, footer, maxWidth = 520 }
   useEffect(() => {
     if (!open) return undefined
     restoreFocusRef.current = document.activeElement
+    lockBodyScroll()
+    // Escape closes only the top sheet, not the form it was opened from.
+    const depth = scrollLockDepth
     const onKey = (e) => {
-      if (e.key === 'Escape') onCloseRef.current?.()
+      if (e.key === 'Escape' && scrollLockDepth === depth) onCloseRef.current?.()
     }
     document.addEventListener('keydown', onKey)
-    lockBodyScroll()
     // Move focus into the panel so screen readers and keyboards follow it
     const t = setTimeout(() => panelRef.current?.focus(), 30)
     return () => {

@@ -24,6 +24,9 @@ import {
   ArrowLeftRight,
   CalendarRange,
   LayoutGrid,
+  FolderKanban,
+  Receipt,
+  Users,
 } from 'lucide-react'
 
 const navGroups = [
@@ -44,6 +47,14 @@ const navGroups = [
       { icon: PieChart, label: 'Budget', path: '/dashboard/budget' },
       { icon: Repeat2, label: 'Recurring', path: '/dashboard/recurring' },
       { icon: CalendarRange, label: 'Forecast', path: '/dashboard/forecast' },
+    ],
+  },
+  {
+    label: 'Work',
+    items: [
+      { icon: FolderKanban, label: 'Projects', path: '/dashboard/projects' },
+      { icon: Receipt, label: 'Invoices', path: '/dashboard/invoices' },
+      { icon: Users, label: 'Clients', path: '/dashboard/clients' },
     ],
   },
   {

@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { Check, ExternalLink, FolderKanban, Pencil, Trash2 } from 'lucide-react'
 import { TASK_PRIORITIES, useDashboardToday } from '../../context/DashboardTodayContext'
 import { useGrowth } from '../../context/GrowthContext'
+import { useWork } from '../../context/WorkContext'
 import { todayKey, tomorrowKey } from '../../lib/growthMath'
 import { Button, Field, Input, Select, Sheet, Textarea } from '../ui'
 
@@ -71,7 +72,12 @@ export function sortTasks(tasks) {
 export function TaskRow({ task, onEdit, compact = false }) {
   const { toggleTask, deleteTask } = useDashboardToday()
   const { goals } = useGrowth()
-  const project = task.projectId ? goals.find((g) => g.id === task.projectId) : null
+  const { projects: workProjects } = useWork()
+  const work = task.projectId ? workProjects.find((p) => p.id === task.projectId) : null
+  const goal = task.projectId && !work ? goals.find((g) => g.id === task.projectId) : null
+  const project = work
+    ? { title: work.name, href: `/dashboard/projects/${work.id}` }
+    : goal && { title: goal.title, href: `/dashboard/growth/projects/${goal.id}` }
   const due = dueMeta(task)
   const priority = PRIORITY_META[task.priority] || PRIORITY_META.normal
 
@@ -111,7 +117,7 @@ export function TaskRow({ task, onEdit, compact = false }) {
           </p>
         </div>
         {project && !compact && (
-          <Link href={`/dashboard/growth/projects/${project.id}`} className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold hover:underline" style={{ color: 'var(--accent)' }}>
+          <Link href={project.href} className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold hover:underline" style={{ color: 'var(--accent)' }}>
             <FolderKanban className="h-3 w-3" /> {project.title}
           </Link>
         )}
@@ -197,7 +203,10 @@ export function useAddTaskToPlan() {
 export function TaskFormSheet({ open, onClose, task, defaultDate, defaultProjectId }) {
   const { addTask, updateTask, deleteTask } = useDashboardToday()
   const { goals } = useGrowth()
+  const { projects: allWork } = useWork()
   const projects = useMemo(() => goals.filter((g) => g.status !== 'done'), [goals])
+  // Finished projects drop out of the list, except the one this task is already in.
+  const workProjects = allWork.filter((p) => p.status !== 'done' || p.id === (task?.projectId || defaultProjectId))
   const [projectId, setProjectId] = useState('')
   const addToPlan = useAddTaskToPlan()
   const [planWhen, setPlanWhen] = useState('none')
@@ -316,11 +325,20 @@ export function TaskFormSheet({ open, onClose, task, defaultDate, defaultProject
           </Select>
         </Field>
 
-        {projects.length > 0 && (
+        {projects.length + workProjects.length > 0 && (
           <Field label="Project" hint="Counts towards that project's progress">
             <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
               <option value="">No project</option>
-              {projects.map((g) => <option key={g.id} value={g.id}>{g.parentGoalId ? '— ' : ''}{g.title}</option>)}
+              {workProjects.length > 0 && (
+                <optgroup label="Client projects">
+                  {workProjects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </optgroup>
+              )}
+              {projects.length > 0 && (
+                <optgroup label="Growth goals">
+                  {projects.map((g) => <option key={g.id} value={g.id}>{g.parentGoalId ? '— ' : ''}{g.title}</option>)}
+                </optgroup>
+              )}
             </Select>
           </Field>
         )}

@@ -28,8 +28,9 @@ function triggerDownload(blob, filename) {
  * @param {object} parts.finance  full finance state
  * @param {object} parts.agenda   { events, tasks, notes }
  * @param {object} parts.growth   full growth state
+ * @param {object} parts.work     clients, projects and invoices
  */
-export function downloadAccountExport({ user, finance, agenda, growth }) {
+export function downloadAccountExport({ user, finance, agenda, growth, work }) {
   const payload = {
     exportedAt: new Date().toISOString(),
     // Bumped only if the shape changes in a way an importer would care about.
@@ -38,6 +39,7 @@ export function downloadAccountExport({ user, finance, agenda, growth }) {
     finance,
     agenda,
     growth,
+    work,
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
   triggerDownload(blob, `livio-export-${stamp()}.json`)

@@ -44,8 +44,10 @@ function migrateTask(r, fallbackDate) {
     priority: TASK_PRIORITIES.includes(r.priority) ? r.priority : 'normal',
     notes: r.notes || '',
     link: r.link || '',
-    // The growth project (a top-level goal) this task belongs to, if any.
+    // The client project (WorkContext) or growth goal this task belongs to, if any.
     projectId: r.projectId || null,
+    // Board column while open; `completed` alone decides "done".
+    stage: r.stage === 'doing' ? 'doing' : 'todo',
     completed: !!r.completed,
     createdAt: r.createdAt || null,
   }
@@ -277,6 +279,7 @@ export function DashboardTodayProvider({ children }) {
       notes: String(payload?.notes || '').trim(),
       link: String(payload?.link || '').trim(),
       projectId: payload?.projectId || null,
+      stage: 'todo',
       completed: false,
       createdAt: new Date().toISOString(),
     }
@@ -300,6 +303,7 @@ export function DashboardTodayProvider({ children }) {
         if (patch?.time !== undefined) next.time = String(patch.time).trim()
         if (patch?.notes !== undefined) next.notes = String(patch.notes).trim()
         if (patch?.projectId !== undefined) next.projectId = patch.projectId || null
+        if (patch?.stage !== undefined) next.stage = patch.stage === 'doing' ? 'doing' : 'todo'
         if (patch?.link !== undefined) next.link = String(patch.link).trim()
         if (patch?.completed !== undefined) next.completed = !!patch.completed
         if (patch?.priority !== undefined && TASK_PRIORITIES.includes(patch.priority)) {

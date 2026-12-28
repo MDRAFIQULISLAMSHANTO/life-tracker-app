@@ -27,17 +27,18 @@ export async function DELETE(req) {
 
   const { uid } = caller
   const db = adminDb()
-  const deleted = { docs: 0, trackers: 0, entries: 0 }
+  const deleted = { docs: 0, trackers: 0, entries: 0, invoiceLinks: 0 }
 
   try {
     // Everything the app writes for a user lives under users/{uid}.
     await db.recursiveDelete(db.doc(`users/${uid}`))
     deleted.docs = 1
 
-    // Legacy top-level collections predate that layout.
+    // Client invoice links and the legacy tracker collections live outside it.
     for (const [name, key] of [
       ['trackers', 'trackers'],
       ['tracker_entries', 'entries'],
+      ['public_invoices', 'invoiceLinks'],
     ]) {
       const snap = await db.collection(name).where('userId', '==', uid).get()
       if (!snap.empty) {

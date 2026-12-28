@@ -3,14 +3,16 @@
 import { useMemo } from 'react'
 import Link from 'next/link'
 import {
-  ArrowLeftRight, BarChart3, CalendarRange, ChevronRight, CreditCard, Landmark, PieChart, Repeat2, Wallet,
+  ArrowLeftRight, BarChart3, CalendarRange, ChevronRight, CreditCard, FolderKanban, Landmark, PieChart, Receipt, Repeat2, Users, Wallet,
 } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, creditOwed, loanOutstanding } from '../../../context/FinanceContext'
+import { useWork } from '../../../context/WorkContext'
 import { usePrivacy } from '../../../context/PrivacyContext'
 import { formatCurrency } from '../../../utils/formatters'
 import { buildCardLedger, daysBetween, todayISO } from '../../../lib/creditCard'
 import { accountHref } from '../../../lib/links'
+import { formatSums, invoiceStatus, invoiceTotals } from '../../../lib/invoice'
 import { PageHeader } from '../../../components/ui'
 
 function AppTile({ href, icon: Icon, label, stat, hint, tone }) {
@@ -35,6 +37,7 @@ export default function MoneyHub() {
   const { user, loading } = useAuth()
   const f = useFinance()
   const { mask } = usePrivacy()
+  const { projects, invoices, clients } = useWork()
   const { currency, accounts, viewBalances, transactions, cardEmis, loans, budgetRowsFull, monthIncome, monthExpense, monthNet, pendingRecurring, recurring, plannedItems, ledgerMonthKey } = f
   const m = (v) => mask(formatCurrency(v, currency))
 
@@ -53,6 +56,10 @@ export default function MoneyHub() {
   const overBudget = budgeted.filter((r) => r.spent > r.budget).length
   const nextBill = cards.map((c) => c.ledger.current).filter((s) => s && s.remaining > 0).sort((a, b) => a.due.localeCompare(b.due))[0]
   const today = todayISO()
+  const unpaid = invoices.map((i) => ({ status: invoiceStatus(i, today), currency: i.currency, amount: invoiceTotals(i).balance }))
+    .filter((i) => ['sent', 'partial', 'overdue'].includes(i.status))
+  const overdueInvoices = unpaid.filter((i) => i.status === 'overdue')
+  const activeProjects = projects.filter((p) => p.status === 'active').length
 
   if (loading || !user) return null
 
@@ -76,8 +83,15 @@ export default function MoneyHub() {
       </div>
 
       {/* Needs attention */}
-      {(nextBill || pendingRecurring.length > 0 || overBudget > 0) && (
+      {(nextBill || pendingRecurring.length > 0 || overBudget > 0 || overdueInvoices.length > 0) && (
         <div className="flex flex-col gap-2">
+          {overdueInvoices.length > 0 && (
+            <Link href="/dashboard/invoices" className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+              <Receipt className="w-4 h-4 shrink-0" style={{ color: 'var(--danger)' }} />
+              <span className="flex-1 text-sm" style={{ color: 'var(--text-1)' }}>{overdueInvoices.length} invoice{overdueInvoices.length === 1 ? ' is' : 's are'} overdue: {mask(formatSums(overdueInvoices, currency))}</span>
+              <ChevronRight className="w-4 h-4 opacity-50" />
+            </Link>
+          )}
           {nextBill && (() => {
             const c = cards.find((x) => x.ledger.current === nextBill)
             const d = daysBetween(today, nextBill.due)
@@ -143,6 +157,9 @@ export default function MoneyHub() {
           <AppTile href="/dashboard/recurring" icon={Repeat2} label="Recurring" stat={`${recurring.filter((r) => r.active).length} active`} hint={pendingRecurring.length ? `${pendingRecurring.length} waiting` : 'Salary, rent, bills'} />
           <AppTile href="/dashboard/forecast" icon={CalendarRange} label="Forecast" stat={`${plannedItems.filter((p) => p.status === 'planned').length} planned`} hint="Cash in the months ahead" />
           <AppTile href="/dashboard/reports" icon={BarChart3} label="Reports" stat="Charts & Excel" hint="Export or import" />
+          <AppTile href="/dashboard/projects" icon={FolderKanban} label="Projects" stat={`${activeProjects} active`} hint="Client work & tasks" />
+          <AppTile href="/dashboard/invoices" icon={Receipt} label="Invoices" stat={unpaid.length ? `${mask(formatSums(unpaid, currency))} due` : 'Nothing due'} tone={overdueInvoices.length ? 'var(--danger)' : undefined} hint="Bill and get paid" />
+          <AppTile href="/dashboard/clients" icon={Users} label="Clients" stat={`${clients.length} client${clients.length === 1 ? '' : 's'}`} hint="Contacts & who owes" />
           {cards.map(({ card, ledger }) => (
             <AppTile key={card.id} href={accountHref(card)} icon={CreditCard} label={card.name}
               stat={ledger.current?.remaining ? `Bill ${m(ledger.current.remaining)}` : 'No bill due'}

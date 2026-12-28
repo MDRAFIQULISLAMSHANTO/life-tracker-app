@@ -522,3 +522,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
     height: -webkit-fill-available;
   }
 }
+
+/* Printing an invoice: only the copy outside the app shell goes on paper. */
+.print-root { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff !important; }
+  body:has(> .print-root) > *:not(.print-root) { display: none !important; }
+  .print-root { display: block; }
+  .invoice-paper { border: 0 !important; border-radius: 0 !important; padding: 0 !important; }
+}
