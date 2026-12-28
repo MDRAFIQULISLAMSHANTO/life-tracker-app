@@ -51,7 +51,7 @@ export async function openProject(tx, db, id, caller) {
   const ref = db.doc(`projects/${id}`)
   const [snap, memberSnap, superSnap] = await tx.getAll(ref, ref.collection('members').doc(caller.uid), db.doc(`superusers/${caller.uid}`))
   const actor = memberSnap.exists ? { uid: caller.uid, ...memberSnap.data() } : null
-  if (!snap.exists || (!superSnap.exists && actor?.status !== 'active')) throw new ApiError(404, 'Project not found.')
+  if (!snap.exists || snap.data().purging || (!superSnap.exists && actor?.status !== 'active')) throw new ApiError(404, 'Project not found.')
   return { ref, project: snap.data(), actor, isSuper: superSnap.exists }
 }
 

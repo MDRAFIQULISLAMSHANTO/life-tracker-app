@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Badge } from '../../components/ui'
 import { todayKey } from '../../lib/growthMath'
 import { formatInvoiceDate } from '../../lib/invoice'
-import { TEAM_STATUS } from './fields'
+import { TEAM_STATUS, eraseDate } from './fields'
 
 export default function TeamProjectCard({ project: p }) {
   const late = p.status !== 'done' && p.dueDate && p.dueDate < todayKey()
@@ -16,7 +16,7 @@ export default function TeamProjectCard({ project: p }) {
       </span>
       <span className="flex justify-between gap-2 text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
         <span>{p.memberIds.length} {p.memberIds.length === 1 ? 'person' : 'people'}</span>
-        {p.dueDate && <span style={{ color: late ? 'var(--danger)' : undefined }}>{late ? 'Late · ' : 'Due '}{formatInvoiceDate(p.dueDate)}</span>}
+        {p.trashed ? <span style={{ color: 'var(--danger)' }}>Erased after {formatInvoiceDate(eraseDate(p.deletedAt))}</span> : p.dueDate && <span style={{ color: late ? 'var(--danger)' : undefined }}>{late ? 'Late · ' : 'Due '}{formatInvoiceDate(p.dueDate)}</span>}
       </span>
     </Link>
   )

@@ -16,7 +16,7 @@ import HistoryTab from '../history/HistoryTab'
 import PeopleTab from '../people/PeopleTab'
 import { ROLES, can } from '../people/permissions'
 import { teamApi, useLive } from './client'
-import { TEAM_STATUS } from './fields'
+import { TEAM_STATUS, TRASH_DAYS, eraseDate } from './fields'
 import TeamProjectForm from './TeamProjectForm'
 import { useTeamProjects } from './TeamProjectsContext'
 
@@ -51,7 +51,7 @@ export default function TeamProjectPage({ id }) {
   const owner = people.find((m) => m.role === 'owner')
 
   const setTrash = async (restore) => {
-    if (!restore && !window.confirm(`Delete “${project.name}”? It moves to the trash and nobody else can open it. You can restore it.`)) return
+    if (!restore && !window.confirm(`Delete “${project.name}”? It moves to the trash and nobody else can open it. You can restore it for ${TRASH_DAYS} days. After that it is erased for good.`)) return
     try {
       await teamApi(restore ? 'PATCH' : 'DELETE', `/projects/${id}`, { version: project.version, ...(restore ? { restore: true } : {}) })
       show(restore ? 'Project restored' : 'Project moved to the trash')
@@ -77,7 +77,7 @@ export default function TeamProjectPage({ id }) {
           </div>
         )}
       </div>
-      {project.trashed && <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>This project is in the trash. Only you can see it.</p>}
+      {project.trashed && <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>This project is in the trash. Only you can see it. It is erased for good after {formatInvoiceDate(eraseDate(project.deletedAt))}.</p>}
 
       {tabs.length > 1 && <SegmentedControl value={tab} onChange={(t) => router.replace(t === 'overview' ? base : `${base}?tab=${t}`, { scroll: false })} options={tabs} />}
 

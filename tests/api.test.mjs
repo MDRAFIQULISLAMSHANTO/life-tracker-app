@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { purgeTrash } from '../src/modules/project/purge.js'
 import { BASE, PROJECT, join, newProject, person, verify } from './helpers.mjs'
 
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080'
@@ -154,4 +155,26 @@ test('managing people stops at those with more access', async () => {
   assert.equal((await lead.call('DELETE', `/projects/${id}/invites`, { inviteId: invites[0].id })).status, 403)
   assert.equal((await lead.call('POST', `/projects/${id}/invites`, { email: adm.email, role: 'viewer', perms: { project: read } })).status, 403)
   assert.equal((await dev.call('DELETE', `/projects/${id}/members/${dev.uid}`)).status, 200, 'anyone can still leave')
+})
+test('the daily clean-up erases only projects trashed over 30 days ago', async () => {
+  const a = await person('ana'); const b = await person('ben')
+  const [old, recent, live] = await Promise.all([newProject(a), newProject(a), newProject(a)])
+  await join(a, old, b, 'viewer')
+  await a.call('POST', `/projects/${old}/invites`, { email: 'x@test.dev', role: 'viewer' })
+  for (const id of [old, recent]) assert.equal((await a.call('DELETE', `/projects/${id}`, { version: 1 })).status, 200)
+  const ago = (days) => new Date(Date.now() - days * 86400000).toISOString()
+  await db.doc(`projects/${old}`).update({ deletedAt: ago(30.1) })
+  await db.doc(`projects/${recent}`).update({ deletedAt: ago(29.9) })
+  // A live project with a stale date must survive too.
+  await db.doc(`projects/${live}`).update({ deletedAt: ago(90) })
+  const [x, y] = await Promise.all([purgeTrash(db), purgeTrash(db)])
+  assert.equal(x.failed + y.failed, 0)
+  assert.equal(await get(`projects/${old}`), undefined)
+  for (const part of ['members', 'activity']) assert.equal((await db.collection(`projects/${old}/${part}`).get()).size, 0)
+  assert.equal((await db.collection('invites').where('projectId', '==', old).get()).size, 0)
+  assert.equal((await a.call('PATCH', `/projects/${recent}`, { version: 2, restore: true })).status, 200)
+  assert.equal((await get(`projects/${live}`)).trashed, false)
+  await db.doc(`projects/${live}`).update({ trashed: true, purging: true })
+  assert.equal((await a.call('PATCH', `/projects/${live}`, { version: 1, restore: true })).status, 404, 'half-erased projects stay gone')
+  assert.equal((await purgeTrash(db)).erased, 1, 'an interrupted run is finished later')
 })

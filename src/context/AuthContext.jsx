@@ -5,6 +5,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  verifyBeforeUpdateEmail,
   signInWithPopup,
   signInWithPhoneNumber,
   signOut as firebaseSignOut,
@@ -25,6 +26,8 @@ export const useAuth = () => {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  // Firebase changes the user object in place, so React needs telling.
+  const [, setRefreshes] = useState(0)
 
   useEffect(() => {
     if (!auth) {
@@ -115,12 +118,41 @@ export function AuthProvider({ children }) {
       return { error: error.code === 'auth/too-many-requests' ? 'An email was sent recently. Wait a few minutes and try again.' : 'Could not send the email. Please try again.' }
     }
   }
-  /** Picks up an email address confirmed in another tab. */
+  /** For phone accounts. The address is added only once the link in the email is opened. */
+  const addEmail = async (email) => {
+    try {
+      await verifyBeforeUpdateEmail(auth.currentUser, email)
+      return { error: null }
+    } catch (error) {
+      return {
+        error: {
+          'auth/email-already-in-use': 'This address already has a Livio account. Log out, then log in with it.',
+          'auth/invalid-email': 'That email address looks wrong.',
+          'auth/invalid-new-email': 'That email address looks wrong.',
+          'auth/requires-recent-login': 'To keep your account safe, log out, log in again, then add the email.',
+          'auth/user-token-expired': 'Your login has ended. Log in again, then add the email.',
+          'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
+        }[error.code] || 'Could not send the email. Please try again.',
+      }
+    }
+  }
+  /**
+   * Picks up an email address confirmed in another tab. Adding an address ends
+   * the current login, so `signedOut` can come back true: log in again.
+   */
   const refreshUser = async () => {
     try {
       await auth?.currentUser?.reload()
       await auth?.currentUser?.getIdToken(true)
-    } catch { /* offline: the next try picks it up */ }
+    } catch (error) {
+      if (['auth/user-token-expired', 'auth/invalid-user-token'].includes(error?.code)) {
+        await firebaseSignOut(auth).catch(() => {})
+        return { signedOut: true }
+      }
+      // Offline: the next try picks it up.
+    }
+    setRefreshes((n) => n + 1)
+    return { signedOut: false }
   }
 
   const value = {
@@ -133,6 +165,7 @@ export function AuthProvider({ children }) {
     verifyOTP,
     logout,
     sendVerification,
+    addEmail,
     refreshUser,
   }
 

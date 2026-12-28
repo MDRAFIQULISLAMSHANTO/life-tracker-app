@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { User, Wallet, RotateCcw, CalendarRange, Settings2, Smartphone, Download, CheckCircle2, CreditCard, Bell, LogOut, Palette, Database, FlaskConical, AlertTriangle, FileJson, FileSpreadsheet, Trash2 } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
+import AddEmail from '../../../components/auth/AddEmail'
 import { useRouter } from 'next/navigation'
 import { useFinance } from '../../../context/FinanceContext'
 import { useDashboardToday } from '../../../context/DashboardTodayContext'
@@ -225,7 +226,14 @@ export default function SettingsPage() {
             <h2 className="text-lg sm:text-xl font-extrabold" style={{ color: 'var(--text-1)' }}>Profile</h2>
           </div>
           <p className="text-sm" style={{ color: 'var(--text-2)' }}>Signed in as</p>
-          <p className="mt-1 font-bold break-all text-sm sm:text-base" style={{ color: 'var(--text-1)' }}>{user.email || user.uid}</p>
+          <p className="mt-1 font-bold break-all text-sm sm:text-base" style={{ color: 'var(--text-1)' }}>{user.email || user.phoneNumber || user.uid}</p>
+          {!user.email && (
+            <div className="mt-5 max-w-md">
+              <h3 className="mb-1 text-sm font-bold" style={{ color: 'var(--text-1)' }}>Add your email</h3>
+              <p className="mb-3 text-sm" style={{ color: 'var(--text-2)' }}>You need one to join a project someone invites you to.</p>
+              <AddEmail onSignedOut={() => router.replace('/login')} />
+            </div>
+          )}
         </section>
 
         {/* Finance */}
@@ -463,7 +471,7 @@ export default function SettingsPage() {
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold" style={{ color: 'var(--text-1)' }}>Sign out</h2>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-2)' }}>You are signed in as {user.email || user.uid}</p>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-2)' }}>You are signed in as {user.email || user.phoneNumber || user.uid}</p>
             </div>
           </div>
           <LogoutButton />

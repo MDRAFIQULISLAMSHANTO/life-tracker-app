@@ -10,6 +10,10 @@ export const TEAM_STATUS = {
 /** Team project ids start with this, so /dashboard/projects/[id] knows which kind it is. */
 export const TEAM_ID = /^tp_[a-f0-9]{24}$/
 
+/** Days a deleted project can still be restored. */
+export const TRASH_DAYS = 30
+export const eraseDate = (deletedAt) => new Date(Date.parse(deletedAt) + TRASH_DAYS * 86400000).toISOString().slice(0, 10)
+
 export const FIELD_LABELS = { name: 'Name', description: 'Description', status: 'Status', currency: 'Currency', startDate: 'Start date', dueDate: 'Deadline', role: 'Role', perms: 'Access', owner: 'Owner' }
 
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
