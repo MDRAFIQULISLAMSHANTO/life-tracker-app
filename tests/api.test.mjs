@@ -130,3 +130,28 @@ test('deleting an account: blocked while owning a project, leaves the others', a
   assert.equal(gone.status, 'removed'); assert.equal(gone.email, '')
   assert.equal(await get(`users/${b.uid}/liver/finance`), undefined)
 })
+test('deleting an account clears its invites only when its email is confirmed', async () => {
+  const a = await person('ana'); const id = await newProject(a)
+  for (const verified of [false, true]) {
+    const x = await person('guest', { verified })
+    await a.call('POST', `/projects/${id}/invites`, { email: x.email, role: 'viewer' })
+    assert.equal((await x.call('DELETE', '/account')).status, 200)
+    assert.equal((await db.collection('invites').where('email', '==', x.email).get()).size, verified ? 0 : 1)
+  }
+})
+test('managing people stops at those with more access', async () => {
+  const [a, lead, dev, view, adm] = await Promise.all(['ana', 'lead', 'dev', 'view', 'adm'].map((n) => person(n)))
+  const id = await newProject(a)
+  const read = { read: true, scope: 'all' }
+  await join(a, id, lead, 'viewer', { project: read, members: { ...read, create: true, edit: true, delete: true } })
+  await join(a, id, dev, 'developer')
+  await join(a, id, view, 'viewer', { project: read })
+  assert.equal((await lead.call('PATCH', `/projects/${id}/members/${dev.uid}`, { role: 'viewer', perms: { project: read }, version: 1 })).status, 403)
+  assert.equal((await lead.call('DELETE', `/projects/${id}/members/${dev.uid}`)).status, 403)
+  assert.equal((await lead.call('DELETE', `/projects/${id}/members/${view.uid}`)).status, 200)
+  await a.call('POST', `/projects/${id}/invites`, { email: adm.email, role: 'admin' })
+  const { invites } = await lead.call('GET', `/projects/${id}/invites`)
+  assert.equal((await lead.call('DELETE', `/projects/${id}/invites`, { inviteId: invites[0].id })).status, 403)
+  assert.equal((await lead.call('POST', `/projects/${id}/invites`, { email: adm.email, role: 'viewer', perms: { project: read } })).status, 403)
+  assert.equal((await dev.call('DELETE', `/projects/${id}/members/${dev.uid}`)).status, 200, 'anyone can still leave')
+})

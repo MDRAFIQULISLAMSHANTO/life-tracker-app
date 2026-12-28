@@ -1,7 +1,7 @@
 import { ApiError, openProject, projectRoute, requireAccess, requireLive } from '../../../../../lib/projectApi'
 import { recordActivity } from '../../../../../modules/history/record'
 import { INVITE_DAYS, inviteRef, isInviteId, newInviteToken } from '../../../../../modules/people/invites'
-import { ROLES, memberChangeError, normalizePerms, rolePerms } from '../../../../../modules/people/permissions'
+import { ROLES, memberChangeError, normalizePerms, outranks, rolePerms } from '../../../../../modules/people/permissions'
 
 const pending = (db, id) => db.collection('invites').where('projectId', '==', id).where('status', '==', 'pending')
 
@@ -30,7 +30,9 @@ export const POST = projectRoute(async ({ params, body, caller, db }) => {
     if (open.size >= 100) throw new ApiError(409, 'Too many open invites. Cancel some first.')
     const now = new Date()
     // One working link per person: a new invite replaces the old one.
-    open.docs.filter((d) => d.data().email === email).forEach((d) => tx.update(d.ref, { status: 'cancelled', closedAt: now.toISOString() }))
+    const replaced = open.docs.filter((d) => d.data().email === email)
+    if (replaced.some((d) => outranks({ actor: ctx.actor, isSuper: ctx.isSuper, other: d.data() }))) throw new ApiError(403, 'This person already has an invite with more access than you can give.')
+    replaced.forEach((d) => tx.update(d.ref, { status: 'cancelled', closedAt: now.toISOString() }))
     tx.create(inviteRef(db, token), {
       projectId: params.id, projectName: ctx.project.name, email, role, perms, status: 'pending', invitedBy: caller.uid, inviterName: caller.name,
       createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + INVITE_DAYS * 86400000).toISOString(),
@@ -48,6 +50,7 @@ export const DELETE = projectRoute(async ({ params, body, caller, db }) => db.ru
   const invite = (await tx.get(ref)).data()
   if (invite?.projectId !== params.id) throw new ApiError(404, 'Invite not found.')
   if (invite.status !== 'pending') throw new ApiError(409, 'This invite was already answered or cancelled.')
+  if (outranks({ actor: ctx.actor, isSuper: ctx.isSuper, other: invite })) throw new ApiError(403, 'This invite gives more access than you have, so you can’t cancel it.')
   tx.update(ref, { status: 'cancelled', closedAt: new Date().toISOString() })
   recordActivity(tx, ctx.ref, { caller, area: 'members', action: 'cancelled the invite for', itemType: 'invite', itemId: '', itemName: invite.email })
   return {}

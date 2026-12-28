@@ -11,7 +11,7 @@
  * auth user first would strand any remaining documents with no owner.
  */
 import { FieldValue } from 'firebase-admin/firestore'
-import { adminDb, isAdminConfigured, verifyBearer } from '../../../lib/firebaseAdmin'
+import { adminDb, isAdminConfigured, verifiedEmail, verifyBearer } from '../../../lib/firebaseAdmin'
 import { recordActivity } from '../../../modules/history/record'
 import { getAuth } from 'firebase-admin/auth'
 import { getApps, getApp } from 'firebase-admin/app'
@@ -50,8 +50,11 @@ export async function DELETE(req) {
         recordActivity(tx, d.ref, { caller, area: 'members', action: 'left the project', itemType: 'member', itemId: uid, itemName: '' })
       })
     }
-    if (caller.email) {
-      const invites = await db.collection('invites').where('email', '==', caller.email.toLowerCase()).get()
+    // Confirmed addresses only: anyone can sign up with someone else's email,
+    // and must not be able to wipe the invites waiting for the real person.
+    const email = await verifiedEmail(uid)
+    if (email) {
+      const invites = await db.collection('invites').where('email', '==', email).get()
       for (const d of invites.docs) await d.ref.delete()
     }
     await db.doc(`superusers/${uid}`).delete()

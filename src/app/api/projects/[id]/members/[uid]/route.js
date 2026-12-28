@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { ApiError, openProject, projectRoute, requireAccess, requireLive, requireVersion } from '../../../../../../lib/projectApi'
 import { recordActivity } from '../../../../../../modules/history/record'
-import { AREAS, ROLES, memberChangeError, normalizePerms, rolePerms } from '../../../../../../modules/people/permissions'
+import { AREAS, ROLES, memberChangeError, normalizePerms, outranks, rolePerms } from '../../../../../../modules/people/permissions'
 
 async function openMember(tx, ctx, uid) {
   if (!/^[\w-]{1,128}$/.test(uid || '')) throw new ApiError(404, 'That person is not in this project.')
@@ -43,7 +43,7 @@ export const DELETE = projectRoute(async ({ params, caller, db }) => db.runTrans
   if (target.role === 'owner') throw new ApiError(403, 'The owner can’t leave. Transfer the project first.')
   if (!leaving) {
     requireAccess(ctx, 'members', 'delete')
-    if (target.role === 'admin' && !ctx.isSuper && ctx.actor.role !== 'owner') throw new ApiError(403, 'Only the owner can remove an admin.')
+    if (outranks({ actor: ctx.actor, isSuper: ctx.isSuper, other: target })) throw new ApiError(403, 'This person has more access than you, so you can’t remove them.')
   }
   tx.update(ref, { status: 'removed', perms: {}, email: '', version: target.version + 1, removedAt: new Date().toISOString() })
   tx.update(ctx.ref, { memberIds: FieldValue.arrayRemove(target.uid) })

@@ -8,7 +8,7 @@ import { formatInvoiceDate } from '../../lib/invoice'
 import { Badge, Button, Card, Field, Input, Sheet } from '../../components/ui'
 import { teamApi } from '../project/client'
 import AccessFields from './AccessFields'
-import { ROLES, can, rolePerms } from './permissions'
+import { ROLES, can, outranks, rolePerms } from './permissions'
 
 const Alert = ({ children }) => (children ? <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>{children}</p> : null)
 
@@ -112,7 +112,7 @@ export default function PeopleTab({ project, me, isSuper, members, uid }) {
         <Alert>{error || (members.error && 'Could not load the people in this project.')}</Alert>
         <ul className="flex flex-col gap-2">
           {active.map((m) => {
-            const locked = m.role === 'owner' || m.id === uid || (m.role === 'admin' && !asOwner)
+            const locked = m.role === 'owner' || m.id === uid || outranks({ actor: me, isSuper, other: m })
             const canEdit = !locked && (isSuper || can(me, 'members', 'edit'))
             const canRemove = !locked && (isSuper || can(me, 'members', 'delete'))
             return (

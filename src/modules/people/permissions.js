@@ -17,6 +17,8 @@ export const AREAS = {
   members: 'Members and access',
   history: 'History',
 }
+/** Nobody "owns" the project details or the member list, so these can't be limited to a person's own items. */
+export const hasOwnScope = (area) => !['project', 'members'].includes(area)
 export const ACTIONS = ['read', 'create', 'edit', 'delete']
 
 /** 'rced' letters, then ':own' when only the person's own items count, '+approve' for sign-off. */
@@ -41,13 +43,17 @@ export const ROLES = {
 /** Ownership only moves through a transfer, so it can't be picked. */
 export const ASSIGNABLE_ROLES = ['admin', 'manager', 'developer', 'viewer', 'client']
 
-/** Complete, boolean-only permissions. Anything missing or unknown is "no". */
+/**
+ * Complete, boolean-only permissions. Anything missing or unknown is "no", and
+ * so is "own only" where it means nothing: it must never quietly become "all".
+ */
 export function normalizePerms(raw) {
   return Object.fromEntries(Object.keys(AREAS).map((area) => {
-    const p = raw?.[area] || {}
+    const whole = !hasOwnScope(area)
+    const p = whole && raw?.[area]?.scope !== 'all' ? {} : raw?.[area] || {}
     return [area, {
       ...Object.fromEntries(ACTIONS.map((a) => [a, p[a] === true && (a === 'read' || p.read === true)])),
-      scope: p.scope === 'all' ? 'all' : 'own',
+      scope: whole || p.scope === 'all' ? 'all' : 'own',
       ...(p.approve === true && area === 'phases' ? { approve: true } : {}),
     }]
   }))
@@ -69,6 +75,12 @@ export function exceeds(actorPerms, wanted) {
   }) || null
 }
 
+/** True when `other` (a member or an invite) has access the actor lacks, so the actor may not touch it. */
+export function outranks({ actor, isSuper = false, other }) {
+  if (isSuper || actor?.role === 'owner') return false
+  return ['owner', 'admin'].includes(other.role) || !!exceeds(actor?.perms, normalizePerms(other.perms))
+}
+
 /**
  * May `actor` set `target` (null for an invite) to `role` with `perms`?
  * Returns an error message, or null when allowed. `isSuper` skips the actor checks.
@@ -81,6 +93,7 @@ export function memberChangeError({ actor, isSuper = false, target = null, role,
   if (target && target.uid === actor.uid) return 'You can’t change your own access.'
   if (actor.role === 'owner') return null
   if (role === 'admin' || target?.role === 'admin') return 'Only the owner can add or change an admin.'
+  if (target && outranks({ actor, other: target })) return 'This person has more access than you, so you can’t change it.'
   const area = exceeds(actor.perms, perms)
   return area ? `You can’t give more access to ${AREAS[area]} than you have.` : null
 }

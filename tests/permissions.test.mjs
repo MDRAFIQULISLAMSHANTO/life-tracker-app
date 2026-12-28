@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { can, exceeds, memberChangeError, normalizePerms, rolePerms } from '../src/modules/people/permissions.js'
+import { can, exceeds, memberChangeError, normalizePerms, outranks, rolePerms } from '../src/modules/people/permissions.js'
 import { checkProjectFields } from '../src/modules/project/fields.js'
 import { MODULES, moduleFor, moduleItems } from '../src/lib/modules.js'
 
@@ -33,6 +33,20 @@ test('nobody gives access they lack, or touches the owner or an admin above them
   assert.equal(memberChangeError({ actor: member('owner'), role: 'admin', perms: rolePerms('admin') }), null)
   assert.match(memberChangeError({ actor: member('owner'), role: 'owner', perms: rolePerms('owner') }), /Choose a role/)
   assert.ok(memberChangeError({ actor: null, role: 'viewer', perms: rolePerms('viewer') }))
+})
+test('"own only" on members or project details gives nothing, never everything', () => {
+  const p = normalizePerms({ members: { read: true, create: true, edit: true, delete: true, scope: 'own' }, project: { read: true, edit: true } })
+  for (const area of ['members', 'project']) for (const a of ['read', 'create', 'edit', 'delete']) assert.equal(p[area][a], false)
+  assert.equal(rolePerms('admin').members.delete, true)
+  assert.equal(normalizePerms({ tasks: { read: true, scope: 'own' } }).tasks.read, true)
+})
+test('nobody touches a person who has more access than they do', () => {
+  const lead = member('viewer', { perms: { ...rolePerms('viewer'), members: rolePerms('admin').members } })
+  assert.equal(outranks({ actor: lead, other: member('developer') }), true)
+  assert.equal(outranks({ actor: lead, other: member('viewer') }), false)
+  assert.equal(outranks({ actor: member('owner'), other: member('admin') }), false)
+  assert.equal(outranks({ actor: null, isSuper: true, other: member('owner') }), false)
+  assert.match(memberChangeError({ actor: lead, target: member('developer'), role: 'viewer', perms: rolePerms('viewer') }), /more access than you/)
 })
 test('project fields refuse what they do not know', () => {
   assert.ok(checkProjectFields({ name: 'A', ownerId: 'me' }).error)

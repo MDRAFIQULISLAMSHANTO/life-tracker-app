@@ -1,7 +1,7 @@
 'use client'
 
 import { Field, Select } from '../../components/ui'
-import { ACTIONS, AREAS, ASSIGNABLE_ROLES, ROLES, rolePerms } from './permissions'
+import { ACTIONS, AREAS, ASSIGNABLE_ROLES, ROLES, hasOwnScope, rolePerms } from './permissions'
 
 const WORDS = { read: 'View', create: 'Add', edit: 'Edit', delete: 'Delete' }
 
@@ -30,7 +30,7 @@ export default function AccessFields({ role, perms, onChange, allowAdmin }) {
               <div className="flex flex-wrap gap-x-5">
                 {ACTIONS.map((a) => <Check key={a} label={WORDS[a]} checked={perms[area][a]} onChange={(on) => set(area, a, on)} />)}
                 {area === 'phases' && <Check label="Approve" checked={!!perms[area].approve} onChange={(on) => set(area, 'approve', on)} />}
-                {perms[area].read && <Check label="Only their own" checked={perms[area].scope === 'own'} onChange={(on) => set(area, 'scope', on ? 'own' : 'all')} />}
+                {perms[area].read && hasOwnScope(area) && <Check label="Only their own" checked={perms[area].scope === 'own'} onChange={(on) => set(area, 'scope', on ? 'own' : 'all')} />}
               </div>
             </div>
           ))}
