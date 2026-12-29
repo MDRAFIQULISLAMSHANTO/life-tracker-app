@@ -8,17 +8,18 @@ import { useAuth } from '../../../context/AuthContext'
 import { useFinance, isTransferTx } from '../../../context/FinanceContext'
 import { usePrivacy } from '../../../context/PrivacyContext'
 import { useToast } from '../../../context/ToastContext'
-import { formatCurrency } from '../../../utils/formatters'
+import { formatCurrency, monthLabel } from '../../../utils/formatters'
 import TransactionEditSheet from '../../../components/finance/TransactionEditSheet'
 import ImportSheet from '../../../components/finance/ImportSheet'
 import CaptureSheet from '../../../components/ai/CaptureSheet'
+import { formatInvoiceDate } from '../../../lib/invoice'
 import { TEAM_ID } from '../../../modules/project/fields'
 import { accountHref } from '../../../lib/links'
 import ProjectSelect from '../../../modules/money/ProjectSelect'
 import { useAllProjects } from '../../../modules/money/useMoneyProjects'
 import { Button, Card, Field, Input, PageHeader, SegmentedControl, Select, StatTile } from '../../../components/ui'
 
-const labelCls = 'block text-xs font-bold mb-1.5 uppercase tracking-wide'
+const labelCls = 'block text-xs font-semibold mb-1.5'
 const labelStyle = { color: 'var(--text-3)' }
 
 /**
@@ -151,13 +152,13 @@ function Ledger() {
   if (loading || !user) return null
 
   const searching = !!search.trim()
-  const scopeLabel = searching || scope === 'all' ? 'all time' : ledgerMonthKey
+  const scopeLabel = searching || scope === 'all' ? 'all time' : monthLabel(ledgerMonthKey)
 
   return (
     <div className="space-y-5 pb-24 sm:space-y-6">
       <PageHeader
         title="Ledger"
-        subtitle={`Everything in and out — ${scopeLabel}`}
+        subtitle={`Everything in and out, ${scopeLabel}`}
         icon={ArrowLeftRight}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -168,15 +169,15 @@ function Ledger() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatTile label="In" value={mask(formatCurrency(totals.income, currency))} hint={scopeLabel} />
         <StatTile label="Out" value={mask(formatCurrency(totals.expense, currency))} hint={scopeLabel} />
-        <StatTile
+        <div className="col-span-2 sm:col-span-1"><StatTile
           label="Net"
           value={mask(formatCurrency(totals.net, currency))}
           tone={totals.net >= 0 ? 'positive' : 'negative'}
           hint={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`}
-        />
+        /></div>
       </div>
 
       {/* Add */}
@@ -241,7 +242,7 @@ function Ledger() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
             style={{ color: 'var(--text-3)' }} aria-hidden />
@@ -253,24 +254,26 @@ function Ledger() {
             style={{ paddingLeft: '2.25rem' }}
           />
         </div>
-        <div className="flex gap-2">
-          <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Category" style={{ minHeight: 36, fontSize: 13 }}>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Category" style={{ minHeight: 44 }}>
             <option value="">All categories</option>
             {[...new Set([...expenseCategories, ...incomeCategories, ...otherCategories])].map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
-          <Select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} aria-label="Account" style={{ minHeight: 36, fontSize: 13 }}>
+          <Select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} aria-label="Account" style={{ minHeight: 44 }}>
             <option value="">All accounts</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </Select>
           {projects.length > 0 && (
-            <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} aria-label="Project" style={{ minHeight: 36, fontSize: 13 }}>
+            <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} aria-label="Project" style={{ minHeight: 44 }}>
               <option value="">All projects</option>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           )}
         </div>
+        <div className="flex flex-wrap gap-2">
         <SegmentedControl
           size="sm"
+          label="Money in or out"
           value={direction}
           onChange={setDirection}
           options={[
@@ -288,6 +291,7 @@ function Ledger() {
             { value: 'all', label: 'All time' },
           ]}
         />
+        </div>
       </div>
 
       {(categoryFilter || accountFilter || projectFilter || direction !== 'all' || searching) && (
@@ -309,13 +313,27 @@ function Ledger() {
             {searching ? `Nothing matches “${search.trim()}”.` : 'Nothing here yet.'}
           </p>
         ) : (
-          <div className="scroll-touch overflow-x-auto">
+          <>
+          {/* Phones: one row per entry, tap to change it */}
+          <ul className="sm:hidden">
+            {rows.map((t) => (
+              <li key={t.id} className="relative flex min-h-[60px] items-center gap-3 border-t px-4 py-2.5 first:border-t-0" style={{ borderColor: 'var(--card-border)' }}>
+                <span className="min-w-0 flex-1">
+                  <button type="button" onClick={() => setEditing(t)} className="block max-w-full truncate text-left text-sm font-semibold after:absolute after:inset-0" style={{ color: 'var(--text-1)' }}>{t.description || t.category}</button>
+                  <span className="block truncate text-xs" style={{ color: 'var(--text-2)' }}>{[formatInvoiceDate(t.date), t.description && t.category, accountName(t.accountId)].filter(Boolean).join(' · ')}</span>
+                  {projectName(t.projectId) && <Link href={`/dashboard/projects/${t.projectId}${TEAM_ID.test(t.projectId) ? '?tab=money' : ''}`} className="relative z-10 inline-block py-1 text-xs font-semibold" style={{ color: 'var(--accent)' }}>{projectName(t.projectId)}</Link>}
+                </span>
+                <span className="shrink-0 text-sm font-bold tabular-nums" style={{ color: t.type === 'income' ? 'var(--success)' : 'var(--danger)' }}>{mask(`${t.type === 'income' ? '+' : '−'}${formatCurrency(Number(t.amount || 0), currency)}`)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="scroll-touch hidden overflow-x-auto sm:block">
             <table className="min-w-full text-sm">
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--card-border)' }}>
                   {['Date', 'Category', 'Note', 'Amount', ''].map((h) => (
                     <th key={h}
-                      className={`px-4 py-3 text-left text-xs font-bold uppercase tracking-wide ${h === '' ? 'text-right' : ''}`}
+                      className={`px-4 py-3 text-left text-xs font-semibold ${h === '' ? 'text-right' : ''}`}
                       style={{ color: 'var(--text-3)' }}>{h}</th>
                   ))}
                 </tr>
@@ -323,7 +341,7 @@ function Ledger() {
               <tbody>
                 {rows.map((t) => (
                   <tr key={t.id} onClick={() => setEditing(t)} className="cursor-pointer transition-colors hover:bg-[var(--input-bg)]" style={{ borderBottom: '1px solid var(--card-border)' }}>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs" style={{ color: 'var(--text-3)' }}>{t.date}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs" style={{ color: 'var(--text-3)' }}>{formatInvoiceDate(t.date)}</td>
                     <td className="px-4 py-3" style={{ color: 'var(--text-1)' }}>
                       <span className="font-semibold">{t.category}</span>
                       {accountName(t.accountId) && (
@@ -362,6 +380,7 @@ function Ledger() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

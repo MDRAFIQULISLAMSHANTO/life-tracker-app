@@ -11,102 +11,52 @@
 
 import { forwardRef, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { Button as AxButton } from '@astryxdesign/core/Button'
+import { Card as AxCard } from '@astryxdesign/core/Card'
+import { EmptyState as AxEmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton as AxIconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl as AxSegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Skeleton as AxSkeleton } from '@astryxdesign/core/Skeleton'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { X } from 'lucide-react'
 
 // ── Card ───────────────────────────────────────────────────────────────────
 
-export function Card({ as: Tag = 'div', className = '', padded = true, hover = false, style, ...rest }) {
-  return (
-    <Tag
-      className={`${hover ? 'glass-card' : ''} ${className}`}
-      style={{
-        background: 'var(--card-bg)',
-        border: '1px solid var(--card-border)',
-        boxShadow: 'var(--card-shadow)',
-        borderRadius: 'var(--radius)',
-        ...(padded ? { padding: '1.25rem' } : null),
-        ...style,
-      }}
-      {...rest}
-    />
-  )
+export function Card({ as: Tag = 'div', className = '', padded = true, hover = false, ...rest }) {
+  return <AxCard role={Tag === 'section' && rest['aria-label'] ? 'region' : undefined} padding={padded ? undefined : 0} className={`${hover ? 'glass-card' : ''} ${padded ? 'p-4 sm:p-5' : ''} ${className}`} {...rest} />
 }
 
 // ── Button ─────────────────────────────────────────────────────────────────
 
-const BUTTON_VARIANTS = {
-  primary: { className: 'accent-btn', style: {} },
-  secondary: {
-    className: '',
-    style: {
-      background: 'var(--input-bg)',
-      border: '1px solid var(--card-border)',
-      color: 'var(--text-1)',
-    },
-  },
-  ghost: { className: '', style: { background: 'transparent', color: 'var(--text-2)' } },
-  danger: {
-    className: '',
-    style: {
-      background: 'rgba(var(--danger-rgb),0.12)',
-      border: '1px solid rgba(var(--danger-rgb),0.25)',
-      color: 'var(--danger)',
-    },
-  },
-}
+const VARIANTS = { primary: 'primary', secondary: 'secondary', ghost: 'ghost', danger: 'destructive' }
 
-const BUTTON_SIZES = {
-  sm: { minHeight: 36, padding: '0 0.75rem', fontSize: 13 },
-  md: { minHeight: 44, padding: '0 1rem', fontSize: 14 },
-  lg: { minHeight: 50, padding: '0 1.5rem', fontSize: 15 },
-}
+/** The words inside a button, for its accessible name. */
+const textOf = (node) => (Array.isArray(node) ? node.map(textOf).join('') : ['string', 'number'].includes(typeof node) ? String(node) : node?.props?.children ? textOf(node.props.children) : '')
 
-export const Button = forwardRef(function Button(
-  { variant = 'primary', size = 'md', full = false, className = '', style, type = 'button', ...rest },
-  ref
-) {
-  const v = BUTTON_VARIANTS[variant] || BUTTON_VARIANTS.primary
+export const Button = forwardRef(function Button({ variant = 'primary', full = false, disabled = false, className = '', children, 'aria-label': name, ...rest }, ref) {
   return (
-    <button
-      ref={ref}
-      type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-all active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none ${v.className} ${className}`}
-      style={{ ...BUTTON_SIZES[size], ...v.style, width: full ? '100%' : undefined, ...style }}
-      {...rest}
-    />
+    <AxButton ref={ref} label={name || textOf(children).trim()} variant={VARIANTS[variant] || 'primary'} isDisabled={!!disabled} width={full ? '100%' : undefined} className={`shrink-0 ${className}`} {...rest}>
+      <span className="inline-flex items-center justify-center gap-2">{children}</span>
+    </AxButton>
   )
 })
 
+/** A square button with only an icon. `label` is its name for screen readers and its tooltip. */
+export function IconButton({ icon: Icon, label, disabled = false, variant = 'ghost', ...rest }) {
+  return <AxIconButton label={label} tooltip={label} icon={<Icon className="h-5 w-5" aria-hidden />} variant={variant} isDisabled={disabled} {...rest} />
+}
+
 // ── Page header ────────────────────────────────────────────────────────────
 
-export function PageHeader({ title, subtitle, icon: Icon, actions, children }) {
+export function PageHeader({ title, subtitle, actions, children }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 items-start gap-3">
-        {Icon && (
-          <div
-            className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
-            style={{ background: 'rgba(var(--accent-rgb),0.12)', color: 'var(--accent)' }}
-          >
-            <Icon className="h-5 w-5" />
-          </div>
-        )}
-        <div className="min-w-0">
-          <h1
-            className="truncate text-2xl font-extrabold tracking-tight sm:text-3xl"
-            style={{ color: 'var(--text-1)' }}
-          >
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="mt-1 text-sm font-medium" style={{ color: 'var(--text-2)' }}>
-              {subtitle}
-            </p>
-          )}
-          {children}
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="break-words text-[1.375rem] font-extrabold leading-tight tracking-tight sm:text-[1.75rem]" style={{ color: 'var(--text-1)' }}>{title}</h1>
+        {subtitle && <p className="mt-1 text-sm" style={{ color: 'var(--text-2)' }}>{subtitle}</p>}
+        {children}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }
@@ -115,24 +65,8 @@ export function PageHeader({ title, subtitle, icon: Icon, actions, children }) {
 
 export function EmptyState({ icon: Icon, title, description, action }) {
   return (
-    <Card className="flex flex-col items-center gap-3 py-12 text-center" style={{ padding: '3rem 1.5rem' }}>
-      {Icon && (
-        <div
-          className="flex h-14 w-14 items-center justify-center rounded-3xl"
-          style={{ background: 'rgba(var(--accent-rgb),0.1)', color: 'var(--accent)' }}
-        >
-          <Icon className="h-6 w-6" />
-        </div>
-      )}
-      <h3 className="text-lg font-extrabold" style={{ color: 'var(--text-1)' }}>
-        {title}
-      </h3>
-      {description && (
-        <p className="max-w-sm text-sm leading-relaxed" style={{ color: 'var(--text-2)' }}>
-          {description}
-        </p>
-      )}
-      {action && <div className="mt-2">{action}</div>}
+    <Card className="py-6">
+      <AxEmptyState title={title} description={description} actions={action} headingLevel={2} icon={Icon && <Icon className="h-7 w-7" style={{ color: 'var(--accent)' }} />} />
     </Card>
   )
 }
@@ -140,17 +74,12 @@ export function EmptyState({ icon: Icon, title, description, action }) {
 // ── Skeleton ───────────────────────────────────────────────────────────────
 
 export function Skeleton({ height = 16, width = '100%', radius = 8, className = '' }) {
-  return (
-    <div
-      className={`animate-pulse ${className}`}
-      style={{ height, width, borderRadius: radius, background: 'var(--input-bg)' }}
-    />
-  )
+  return <AxSkeleton height={height} width={width} radius={radius > 20 ? 'rounded' : 2} className={className} />
 }
 
 export function CardSkeleton({ lines = 3, height = 140 }) {
   return (
-    <Card className="flex flex-col gap-3" style={{ minHeight: height }}>
+    <Card className="flex flex-col gap-3" style={{ minHeight: height }} aria-busy="true">
       <Skeleton height={18} width="45%" />
       {Array.from({ length: lines }).map((_, i) => (
         <Skeleton key={i} height={12} width={`${90 - i * 12}%`} />
@@ -166,13 +95,12 @@ const CONTROL = {
   width: '100%',
   minHeight: 46,
   padding: '0 12px',
-  borderRadius: 12,
+  borderRadius: 'var(--radius-element)',
   fontSize: 16,
   fontWeight: 500,
-  border: '1px solid var(--card-border)',
-  background: 'var(--input-bg)',
+  border: '1px solid var(--input-border)',
+  backgroundColor: 'var(--field-bg)',
   color: 'var(--text-1)',
-  outline: 'none',
   boxSizing: 'border-box',
   fontFamily: 'inherit',
   appearance: 'none',
@@ -186,8 +114,8 @@ export function Label({ children, htmlFor }) {
   return (
     <label
       htmlFor={htmlFor}
-      className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.08em]"
-      style={{ color: 'var(--text-3)' }}
+      className="mb-1.5 block text-[13px] font-semibold"
+      style={{ color: 'var(--text-2)' }}
     >
       {children}
     </label>
@@ -217,9 +145,18 @@ export const Input = forwardRef(function Input({ style, ...rest }, ref) {
   return <input ref={ref} style={{ ...CONTROL, ...style }} {...rest} />
 })
 
+// The phone's own picker is the easiest one to use, so this stays a native select.
+const ARROW = {
+  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237d8497' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")`,
+  backgroundRepeat: 'no-repeat',
+  backgroundPosition: 'right 10px center',
+  paddingRight: 32,
+  textOverflow: 'ellipsis',
+}
+
 export const Select = forwardRef(function Select({ style, children, ...rest }, ref) {
   return (
-    <select ref={ref} style={{ ...CONTROL, ...style }} {...rest}>
+    <select ref={ref} style={{ ...CONTROL, ...ARROW, ...style }} {...rest}>
       {children}
     </select>
   )
@@ -237,36 +174,23 @@ export const Textarea = forwardRef(function Textarea({ style, ...rest }, ref) {
 
 // ── Segmented control ──────────────────────────────────────────────────────
 
-export function SegmentedControl({ options, value, onChange, size = 'md' }) {
-  const pad = size === 'sm' ? '0.35rem 0.6rem' : '0.5rem 0.85rem'
+/** Picks one value: a filter or a mode. For the parts of a page, use Tabs. */
+export function SegmentedControl({ options, value, onChange, label = 'Show', size = 'md' }) {
   return (
-    <div
-      role="tablist"
-      className="inline-flex gap-1 rounded-2xl p-1"
-      style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}
-    >
-      {options.map((o) => {
-        const active = o.value === value
-        return (
-          <button
-            key={o.value}
-            role="tab"
-            aria-selected={active}
-            type="button"
-            onClick={() => onChange(o.value)}
-            className="rounded-xl text-xs font-bold transition-all active:scale-[0.97]"
-            style={{
-              padding: pad,
-              background: active ? 'var(--card-bg)' : 'transparent',
-              color: active ? 'var(--accent)' : 'var(--text-2)',
-              boxShadow: active ? 'var(--card-shadow)' : 'none',
-            }}
-          >
-            {o.label}
-          </button>
-        )
-      })}
+    <div className="no-scrollbar max-w-full overflow-x-auto">
+      <AxSegmentedControl label={label} value={String(value)} onChange={onChange} size={size === 'sm' ? 'sm' : 'md'}>
+        {options.map((o) => <SegmentedControlItem key={o.value} value={String(o.value)} label={String(o.label)} />)}
+      </AxSegmentedControl>
     </div>
+  )
+}
+
+/** The parts of a page. Slides sideways when it is wider than the screen. */
+export function Tabs({ options, value, onChange }) {
+  return (
+    <TabList value={value} onChange={onChange} hasDivider size="lg">
+      {options.map((o) => <Tab key={o.value} value={o.value} label={o.label} endContent={o.count ? <span className="rounded-full px-1.5 text-xs font-bold tabular-nums" style={{ background: 'var(--input-bg)', color: 'var(--text-2)' }}>{o.count}</span> : undefined} />)}
+    </TabList>
   )
 }
 
@@ -322,7 +246,7 @@ export function ProgressRing({ value = 0, size = 64, stroke = 6, color = 'var(--
           {label ?? `${pct}%`}
         </span>
         {sublabel && (
-          <span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-3)' }}>
+          <span className="text-[11px] font-semibold" style={{ color: 'var(--text-3)' }}>
             {sublabel}
           </span>
         )}
@@ -339,7 +263,7 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral' }) {
   return (
     <Card className="flex flex-col gap-1" style={{ padding: '1rem' }}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+        <span className="text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
           {label}
         </span>
         {Icon && <Icon className="h-4 w-4" style={{ color: 'var(--text-3)' }} />}
@@ -440,7 +364,7 @@ export function Sheet({ open, onClose, title, children, footer, maxWidth = 520 }
     <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center">
       <div
         className="absolute inset-0"
-        style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' }}
+        style={{ background: 'rgba(8,10,16,0.55)' }}
         onClick={onClose}
         aria-hidden
       />
@@ -475,10 +399,10 @@ export function Sheet({ open, onClose, title, children, footer, maxWidth = 520 }
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-70"
-            style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-2)' }}
+            className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:opacity-70"
+            style={{ color: 'var(--text-2)' }}
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
         {children}

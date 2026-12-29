@@ -222,7 +222,7 @@ export default function TasksTab({ project, me, isSuper, uid, people, nameOf }) 
               {summary(t)}
               {!picking && arrows(t, g.items)}
               {!picking && (allowed(t).length > 0
-                ? <StatusSelect task={t} status={statusOf(t)} allowed={allowed(t)} onChange={setStatus} style={{ width: 'auto', background: 'var(--card-bg)' }} />
+                ? <StatusSelect task={t} status={statusOf(t)} allowed={allowed(t)} onChange={setStatus} style={{ width: 'auto', maxWidth: 'min(9.5rem, 34vw)', backgroundColor: 'var(--card-bg)' }} />
                 : group !== 'status' && <Badge color={STATUS[statusOf(t)].color}>{STATUS[statusOf(t)].label}</Badge>)}
             </div>
           ))}

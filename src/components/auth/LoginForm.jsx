@@ -131,7 +131,7 @@ function LoginForm() {
           disabled={loading}
           style={{
             width: '100%', padding: '13px 0', borderRadius: 14, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
-            background: loading ? '#a5b4fc' : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+            background: loading ? '#a5b4fc' : 'var(--accent-fill)',
             color: '#fff', fontWeight: 700, fontSize: 15, letterSpacing: 0.2,
             boxShadow: loading ? 'none' : '0 4px 14px rgba(99,102,241,0.35)',
             transition: 'all 0.2s', opacity: loading ? 0.8 : 1,

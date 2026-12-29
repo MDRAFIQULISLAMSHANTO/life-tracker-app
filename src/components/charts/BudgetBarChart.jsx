@@ -38,7 +38,7 @@ export default function BudgetBarChart({ rows = [], currency, onSelect }) {
   return (
     <div className="glass-card">
       <div className="flex items-center justify-between mb-5">
-        <h3 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: 'var(--text-3)' }}>Budget vs Actual</h3>
+        <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-3)' }}>Budget vs Actual</h3>
         <div className="flex items-center gap-4 text-xs font-semibold">
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm inline-block" style={{ background: 'rgba(var(--accent-rgb),0.6)' }} />Budget</span>
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm inline-block" style={{ background: 'var(--danger)' }} />Spent</span>

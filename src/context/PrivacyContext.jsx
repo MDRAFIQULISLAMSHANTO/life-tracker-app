@@ -15,6 +15,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useAuth } from './AuthContext'
+import { formatCurrency } from '../utils/formatters'
 import { localCacheKey } from '../lib/firestoreUserSync'
 
 const STORAGE_KEY = 'livio_amounts_revealed_v1'
@@ -73,4 +74,16 @@ export function usePrivacy() {
   const ctx = useContext(PrivacyContext)
   if (!ctx) throw new Error('usePrivacy must be used within PrivacyProvider')
   return ctx
+}
+
+/** formatCurrency that hides the figure while amounts are hidden. */
+export function useMoney() {
+  const { mask } = usePrivacy()
+  return useCallback((value, currency) => mask(formatCurrency(value, currency)), [mask])
+}
+
+/** Charts carry figures on their axes, so they blur. */
+export function HideAmounts({ children, className = '' }) {
+  const { revealed } = usePrivacy()
+  return <div className={className} style={revealed ? undefined : { filter: 'blur(9px)', pointerEvents: 'none' }} aria-hidden={!revealed} inert={!revealed}>{children}</div>
 }

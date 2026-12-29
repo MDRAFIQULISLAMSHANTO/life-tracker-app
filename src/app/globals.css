@@ -1,104 +1,73 @@
-@tailwind base;
+/* See layers.css for the order. `@layer base` below lands here too. */
+@layer tw-preflight {
+  @tailwind base;
+}
 @tailwind components;
 @tailwind utilities;
 
 /* ═══════════════════════════════════════════
-   LIGHT MODE TOKENS
+   COLOURS
+   The theme (src/theme/livioTheme.ts) owns every colour, for light and dark.
+   These are the short names the pages use.
 ═══════════════════════════════════════════ */
+:where(html:not([data-theme])) { color-scheme: light; }
+
 :root {
-  --accent:       #6366f1;
-  --accent-rgb:   99, 102, 241;
-  --accent-glow:  rgba(99,102,241,0.14);
-  --accent-2:     #8b5cf6;
+  /* --accent is for text and icons; --accent-fill goes under white text */
+  --accent:       var(--color-text-accent);
+  --accent-fill:  var(--color-accent);
+  --accent-rgb:   79, 70, 229;
+  --accent-glow:  rgba(79,70,229,0.14);
 
-  /* Background: flat cool-gray — cards sit on top as white layers */
-  --bg:           #f0f2f5;
-  --bg-alt:       #f0f2f5;
-  --surface:      #fafbfc;
-  --surface-2:    rgba(250,251,252,0.95);
+  --bg:           var(--color-background-body);
+  --bg-alt:       var(--color-background-body);
+  --surface:      var(--color-background-surface);
+  --card-bg:      var(--color-background-card);
+  /* the chosen part of a switch; must stand out from its track in both themes */
+  --pill:         light-dark(#ffffff, #323849);
+  --card-border:  var(--color-border);
+  --card-shadow:  0 1px 2px rgba(20,22,31,0.04);
 
-  /* Cards: white with subtle shadow — clean layering hierarchy */
-  --card-bg:      #ffffff;
-  --card-border:  rgba(0,0,0,0.07);
-  --card-shadow:
-    0 1px 3px rgba(0,0,0,0.06),
-    0 4px 16px rgba(0,0,0,0.04);
+  /* --input-bg tints rows and chips; --field-bg is for things you type in */
+  --input-bg:     var(--color-background-muted);
+  --input-border: var(--color-border-control);
+  --field-bg:     var(--color-background-surface);
 
-  --input-bg:     #f0f2f5;
-  --input-border: rgba(0,0,0,0.10);
+  --text-1:       var(--color-text-primary);
+  --text-2:       var(--color-text-secondary);
+  --text-3:       light-dark(#686e81, #8e95a8);
 
-  --text-1:       #111827;
-  --text-2:       #6b7280;
-  --text-3:       #9ca3af;
+  --sidebar-bg:   var(--color-background-surface);
+  --topbar-bg:    color-mix(in srgb, var(--color-background-surface) 92%, transparent);
 
-  --sidebar-bg:   #fafbfc;
-  --topbar-bg:    rgba(250,251,252,0.92);
-
-  --success:      #16a34a;
-  --warning:      #d97706;
-  --danger:       #dc2626;
-  --danger-rgb:   220,38,38;
+  --success:      #15803d;
+  --warning:      #b45309;
+  --danger:       #cf2532;
+  --danger-rgb:   207,37,50;
 
   --blur:         blur(20px) saturate(160%);
-  --radius:       1rem;
-  --radius-lg:    1.5rem;
-
-  /* ── Gradient palette ── */
-  --grad-hero:    linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
-  --grad-income:  linear-gradient(135deg, #10b981, #059669);
-  --grad-expense: linear-gradient(135deg, #f43f5e, #dc2626);
-  --grad-net:     linear-gradient(135deg, #6366f1, #4f46e5);
-  --grad-savings: linear-gradient(135deg, #f59e0b, #d97706);
-  --grad-blue:    linear-gradient(135deg, #06b6d4, #3b82f6);
-  --grad-violet:  linear-gradient(135deg, #8b5cf6, #ec4899);
+  --radius:       var(--radius-container);
+  --radius-lg:    20px;
 }
 
-/* ═══════════════════════════════════════════
-   DARK MODE TOKENS  (deep slate — not pure black)
-═══════════════════════════════════════════ */
 .dark {
-  --accent:       #f87171;
-  --accent-rgb:   248,113,113;
-  --accent-glow:  rgba(248,113,113,0.15);
-  --accent-2:     #fb923c;
-
-  /* GitHub/Linear dark slate palette */
-  --bg:           #0d1117;
-  --bg-alt:       #0d1117;
-  --surface:      #161b22;
-  --surface-2:    rgba(22,27,34,0.97);
-
-  /* Cards: one visible step above bg */
-  --card-bg:      #1c2128;
-  --card-border:  rgba(255,255,255,0.07);
-  --card-shadow:
-    0 0 0 1px rgba(255,255,255,0.05) inset,
-    0 4px 16px rgba(0,0,0,0.35),
-    0 1px 4px rgba(0,0,0,0.2);
-
-  --input-bg:     rgba(255,255,255,0.05);
-  --input-border: rgba(255,255,255,0.09);
-
-  /* Off-white text — not pure white */
-  --text-1:       #e6edf3;
-  --text-2:       #7d8590;
-  --text-3:       #484f58;
-
-  --sidebar-bg:   #161b22;
-  --topbar-bg:    rgba(22,27,34,0.96);
-
-  --danger:       #f87171;
-  --danger-rgb:   248,113,113;
-
-  --blur:         blur(20px) saturate(140%);
+  --accent-rgb:   143,138,255;
+  --accent-glow:  rgba(143,138,255,0.16);
+  --card-shadow:  none;
+  --success:      #4ade80;
+  --warning:      #fbbf24;
+  --danger:       #ff8088;
+  --danger-rgb:   255,128,136;
 }
 
 /* ═══════════════════════════════════════════
    BASE
 ═══════════════════════════════════════════ */
 @layer base {
-  html {
-    scroll-behavior: smooth;
+  /* Text takes its look from where it sits, not from its tag */
+  p, small, h1, h2, h3, h4, h5, h6 {
+    font: inherit;
+    color: inherit;
   }
 
   /* Dynamic viewport height: unlike 100vh it accounts for mobile browser
@@ -130,7 +99,6 @@
     color: var(--text-1);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.35s ease, color 0.2s ease;
     min-height: 100dvh;
     /* overscroll-behavior-y only on dashboard scroll containers, not body */
   }
@@ -146,8 +114,8 @@
   }
 
   :focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent), 0 0 0 4px rgba(var(--accent-rgb),0.2);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   /* Dark mode native select fix */
@@ -157,8 +125,8 @@
     color-scheme: dark;
   }
   .dark select option {
-    background-color: #1c2128;
-    color: #e6edf3;
+    background-color: var(--color-background-popover);
+    color: var(--text-1);
   }
 }
 
@@ -173,12 +141,13 @@
     border: 1px solid var(--card-border);
     box-shadow: var(--card-shadow);
     border-radius: var(--radius);
-    padding: 1.5rem;
-    transition: box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+    padding: 1.25rem;
   }
-  .glass-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--card-shadow), 0 12px 32px rgba(0,0,0,0.08), 0 0 0 1px rgba(var(--accent-rgb),0.08);
+  /* Only what can be pressed reacts */
+  a.glass-card, button.glass-card { transition: border-color 0.15s ease, background-color 0.15s ease; }
+  a.glass-card:hover, button.glass-card:hover {
+    border-color: rgba(var(--accent-rgb),0.45);
+    background: color-mix(in srgb, var(--card-bg) 97%, var(--accent));
   }
 
   /* Legacy alias */
@@ -187,10 +156,8 @@
     border: 1px solid var(--card-border);
     box-shadow: var(--card-shadow);
     border-radius: var(--radius);
-    padding: 1.5rem;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    padding: 1.25rem;
   }
-  .dashboard-glass-card:hover { transform: translateY(-1px); }
 
   /* ── Sidebar / Topbar ── */
   .glass-sidebar {
@@ -205,24 +172,19 @@
 
   /* ── Accent button ── */
   .accent-btn {
-    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    background: var(--accent-fill);
     color: #fff;
-    border-radius: 0.75rem;
+    border-radius: var(--radius-element);
     font-weight: 700;
     font-size: 0.875rem;
-    transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.2s ease;
-    box-shadow: 0 4px 12px rgba(99,102,241,0.35);
+    transition: filter 0.15s ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
   }
-  .accent-btn:hover {
-    opacity: 0.92;
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(99,102,241,0.45);
-  }
-  .accent-btn:active { transform: scale(0.96); opacity: 1; }
+  .accent-btn:hover { filter: brightness(1.08); }
+  .accent-btn:active { filter: brightness(0.94); }
 
   /* ── Nav items ── */
   .nav-item-active {
@@ -238,10 +200,10 @@
 
   /* ── Input ── */
   .glass-input {
-    background: var(--input-bg);
+    background: var(--field-bg);
     border: 1px solid var(--input-border);
     color: var(--text-1);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-element);
     padding: 0.625rem 1rem;
     font-size: 0.875rem;
     font-weight: 500;
@@ -323,10 +285,6 @@
     cursor: pointer;
     transform-style: preserve-3d;
   }
-  .bank-card:hover {
-    transform: translateY(-4px) scale(1.01) rotateX(1deg);
-    box-shadow: 0 24px 60px rgba(0,0,0,0.22), 0 8px 20px rgba(0,0,0,0.12);
-  }
   .bank-card::before {
     content: '';
     position: absolute;
@@ -379,8 +337,6 @@
 ═══════════════════════════════════════════ */
 @layer utilities {
   .bg-app           { background: var(--bg-alt); }
-  .bg-light-gradient{ background: #f0f2f5; }
-  .bg-dark-gradient { background: #0d1117; }
 
   .text-1 { color: var(--text-1); }
   .text-2 { color: var(--text-2); }
@@ -469,9 +425,13 @@
 /* ═══════════════════════════════════════════
    SCROLLBAR
 ═══════════════════════════════════════════ */
-::-webkit-scrollbar { width:4px; height:4px; }
+/* Strips you swipe: tabs, chips, board columns */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+::-webkit-scrollbar { width:8px; height:8px; }
 ::-webkit-scrollbar-track { background:transparent; }
-::-webkit-scrollbar-thumb { background:var(--card-border); border-radius:2px; }
+::-webkit-scrollbar-thumb { background:var(--input-border); border-radius:4px; }
 
 /* ═══════════════════════════════════════════
    GSAP COMPAT
@@ -531,4 +491,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
   body:has(> .print-root) > *:not(.print-root) { display: none !important; }
   .print-root { display: block; }
   .invoice-paper { border: 0 !important; border-radius: 0 !important; padding: 0 !important; }
+}
+
+/* The theme's wrapper sets its own base text; pages are written for the browser's 16px. */
+body > [data-astryx-theme] { font-size: 1rem; line-height: 1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

@@ -50,7 +50,7 @@ export function useSetStatus(projectId) {
 /** The current status, and the ones this person may choose. */
 export function StatusSelect({ task, status, allowed, onChange, style }) {
   return (
-    <Select aria-label={`Status of ${task.title}`} value={status} disabled={!allowed.length} onChange={(e) => onChange(task, e.target.value)} style={{ ...(allowed.length ? { appearance: 'auto', WebkitAppearance: 'auto' } : {}), minHeight: 40, fontWeight: 700, color: STATUS[status].color, ...style }}>
+    <Select aria-label={`Status of ${task.title}`} value={status} disabled={!allowed.length} onChange={(e) => onChange(task, e.target.value)} style={{ minHeight: 40, fontWeight: 700, color: STATUS[status].color, ...style }}>
       {[status, ...allowed.filter((s) => s !== status)].map((s) => <option key={s} value={s} style={{ color: 'var(--text-1)' }}>{STATUS[s].label}</option>)}
     </Select>
   )

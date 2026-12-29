@@ -34,12 +34,11 @@ export function ToastProvider({ children }) {
 
   const ui = toast && (
     <div role="status" aria-live="polite"
-      className="fixed inset-x-0 z-[80] flex justify-center px-3 pointer-events-none"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 5.25rem)' }}>
+      className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+9rem)] z-[110] flex justify-center px-3 pointer-events-none lg:bottom-6">
       <div className="pointer-events-auto flex items-center gap-3 rounded-2xl pl-4 pr-2 py-2.5 shadow-2xl max-w-md w-full sm:w-auto"
         style={{ background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,0.08)' }}>
         <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-        <span className="flex-1 text-sm font-semibold min-w-0 truncate">{toast.message}</span>
+        <span className="flex-1 text-sm font-semibold min-w-0 break-words">{toast.message}</span>
         {toast.onAction && (
           <button type="button" onClick={() => { toast.onAction(); dismiss() }}
             className="px-3 py-1.5 rounded-xl text-sm font-extrabold" style={{ color: '#a5b4fc' }}>

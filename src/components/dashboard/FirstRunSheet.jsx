@@ -84,7 +84,7 @@ export default function FirstRunSheet() {
         </Field>
 
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-3)' }}>
+          <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-3)' }}>
             What do you have right now? (optional)
           </p>
           <div className="flex flex-col gap-2.5">

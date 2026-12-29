@@ -6,9 +6,10 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, loanOutstanding, loanPaid, installmentsPosted } from '../../../context/FinanceContext'
-import { formatCurrency } from '../../../utils/formatters'
+import { formatCurrency as plainMoney, monthLabel } from '../../../utils/formatters'
+import { useMoney } from '../../../context/PrivacyContext'
 
-const labelCls = 'block text-xs font-bold mb-1.5 uppercase tracking-wide'
+const labelCls = 'block text-xs font-semibold mb-1.5'
 const labelStyle = { color: 'var(--text-3)' }
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -48,6 +49,7 @@ const COPY = {
 
 /** Paid installments and repayments of one loan, each editable in place. */
 function RepaymentList({ loan, currency, onUpdate, onDelete }) {
+  const formatCurrency = useMoney()
   const [editId, setEditId] = useState(null)
   const [draft, setDraft] = useState({ amount: '', date: '', note: '' })
   const [error, setError] = useState('')
@@ -114,6 +116,7 @@ function RepaymentList({ loan, currency, onUpdate, onDelete }) {
 }
 
 export default function LoansPage() {
+  const formatCurrency = useMoney()
   const { user, loading } = useAuth()
   const { currency, ledgerMonthKey, loans, upsertLoan, deleteLoan, addRepayment, updateRepayment, deleteRepayment } = useFinance()
 
@@ -244,16 +247,16 @@ export default function LoansPage() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--text-1)' }}>Loans</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-2)' }}>
-            Money borrowed &amp; lent for <span className="font-bold" style={{ color: 'var(--accent)' }}>{ledgerMonthKey}</span>
+            Money borrowed &amp; lent for <span className="font-bold" style={{ color: 'var(--accent)' }}>{monthLabel(ledgerMonthKey)}</span>
           </p>
         </div>
         <div className="flex gap-3 flex-wrap">
           <div className="glass-card !p-4 text-right" style={{ minWidth: 140 }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>You owe</p>
+            <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-3)' }}>You owe</p>
             <p className="text-lg font-extrabold tabular-nums" style={{ color: 'var(--danger)' }}>{formatCurrency(summary.owe, currency)}</p>
           </div>
           <div className="glass-card !p-4 text-right" style={{ minWidth: 140 }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>Owed to you</p>
+            <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-3)' }}>Owed to you</p>
             <p className="text-lg font-extrabold tabular-nums" style={{ color: 'var(--accent)' }}>{formatCurrency(summary.owed, currency)}</p>
           </div>
         </div>
@@ -262,7 +265,7 @@ export default function LoansPage() {
       {/* Per-person summary */}
       {personSummary.length > 0 && (
         <div className="glass-card">
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--text-3)' }}>
+          <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-3)' }}>
             People — Outstanding
           </p>
           <div className="scroll-touch flex gap-3 overflow-x-auto pb-1">
@@ -292,7 +295,7 @@ export default function LoansPage() {
       {/* Running installment plans */}
       {runningPlans.length > 0 && (
         <div className="glass-card">
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--text-3)' }}>
+          <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-3)' }}>
             Running installments
           </p>
           <div className="space-y-3">
@@ -448,11 +451,11 @@ export default function LoansPage() {
                 </div>
                 {Number(autoAmount) > 0 && Number(autoMonths) >= 1 && (
                   <p className="text-xs mt-3" style={{ color: 'var(--text-2)' }}>
-                    {formatCurrency(Number(autoAmount), currency)} × {Math.floor(Number(autoMonths))} months
-                    {' = '}<strong style={{ color: 'var(--text-1)' }}>{formatCurrency(Number(autoAmount) * Math.floor(Number(autoMonths)), currency)}</strong>
+                    {plainMoney(Number(autoAmount), currency)} × {Math.floor(Number(autoMonths))} months
+                    {' = '}<strong style={{ color: 'var(--text-1)' }}>{plainMoney(Number(autoAmount) * Math.floor(Number(autoMonths)), currency)}</strong>
                     , {autoStart} → {addMonths(autoStart, Math.floor(Number(autoMonths)) - 1)}.
                     {Number(amount) > 0 && Number(autoAmount) * Math.floor(Number(autoMonths)) < Number(amount) && (
-                      <span style={{ color: 'var(--warning)' }}> Leaves {formatCurrency(Number(amount) - Number(autoAmount) * Math.floor(Number(autoMonths)), currency)} to repay by hand.</span>
+                      <span style={{ color: 'var(--warning)' }}> Leaves {plainMoney(Number(amount) - Number(autoAmount) * Math.floor(Number(autoMonths)), currency)} to repay by hand.</span>
                     )}
                     {' '}Stops early once the loan is fully repaid.
                   </p>
@@ -494,7 +497,7 @@ export default function LoansPage() {
       {/* Loan List */}
       <div className="glass-card">
         <h2 className="text-base font-extrabold mb-4" style={{ color: 'var(--text-1)' }}>
-          Loans in {ledgerMonthKey}
+          Loans in {monthLabel(ledgerMonthKey)}
         </h2>
 
         {visible.length === 0 ? (

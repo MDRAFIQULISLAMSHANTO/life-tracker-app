@@ -8,8 +8,9 @@ export const metadata = { title: 'Invoice', robots: { index: false, follow: fals
 
 /** What the client opens. No login; the unguessable token is the key. */
 export default async function PublicInvoicePage({ params }) {
-  if (!/^[A-Za-z0-9_-]{32}$/.test(params.token) || !isAdminConfigured()) notFound()
-  const snap = await adminDb().collection('public_invoices').doc(params.token).get()
+  const { token } = await params
+  if (!/^[A-Za-z0-9_-]{32}$/.test(token) || !isAdminConfigured()) notFound()
+  const snap = await adminDb().collection('public_invoices').doc(token).get()
   if (!snap.exists) notFound()
   const { invoice } = snap.data()
   return (

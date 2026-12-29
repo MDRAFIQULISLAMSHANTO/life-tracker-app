@@ -1,6 +1,5 @@
 'use client'
 
-import { Quote } from 'lucide-react'
 import { useContent } from '../../context/ContentContext'
 import { Card, Skeleton } from '../ui'
 
@@ -15,21 +14,11 @@ export default function DailyQuoteCard() {
   return (
     <Card
       className="relative overflow-hidden"
-      style={{
-        background:
-          'linear-gradient(135deg, rgba(var(--accent-rgb),0.10), rgba(var(--accent-rgb),0.02))',
-        borderColor: 'rgba(var(--accent-rgb),0.22)',
-      }}
+      style={{ background: 'rgba(var(--accent-rgb),0.07)', borderColor: 'transparent' }}
     >
-      <Quote
-        size={88}
-        aria-hidden
-        className="pointer-events-none absolute -right-3 -top-4"
-        style={{ color: 'rgba(var(--accent-rgb),0.10)' }}
-      />
       <div className="relative">
         <p
-          className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em]"
+          className="mb-2 text-xs font-semibold"
           style={{ color: 'var(--accent)' }}
         >
           {quote?.theme ? `Today · ${quote.theme}` : 'Today'}

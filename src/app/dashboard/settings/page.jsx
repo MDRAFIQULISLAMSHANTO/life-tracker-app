@@ -134,7 +134,7 @@ export default function SettingsPage() {
   const work = useWork()
   const finance = useFinance()
 
-  const [walletTheme, setWalletTheme] = useState(3)
+  const [walletTheme, setWalletTheme] = useState(9)
   const [msg, setMsg] = useState('')
   const [currencyFilter, setCurrencyFilter] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)

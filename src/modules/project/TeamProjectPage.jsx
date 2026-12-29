@@ -7,7 +7,7 @@ import { ArrowLeft, FolderKanban, Pencil, Trash2 } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { todayKey } from '../../lib/growthMath'
 import { formatInvoiceDate } from '../../lib/invoice'
-import { Badge, Button, Card, CardSkeleton, EmptyState, ProgressBar, SegmentedControl } from '../../components/ui'
+import { Badge, Button, Card, CardSkeleton, EmptyState, ProgressBar, Tabs } from '../../components/ui'
 import LinkStat from '../../components/dashboard/LinkStat'
 import FilesTab from '../files/FilesTab'
 import MoneyTab from '../money/MoneyTab'
@@ -36,7 +36,7 @@ export default function TeamProjectPage({ id }) {
   }
 
   const asOwner = isSuper || me?.role === 'owner'
-  const tabs = [{ value: 'overview', label: 'Overview' }, ...(isSuper || can(me, 'tasks') ? [{ value: 'tasks', label: 'Tasks' }] : []), ...(isSuper || can(me, 'questions') ? [{ value: 'questions', label: `Questions${project.openQuestions ? ` ${project.openQuestions}` : ''}` }] : []), ...(isSuper || can(me, 'files') ? [{ value: 'files', label: 'Files' }] : []), ...(isSuper || can(me, 'payouts') ? [{ value: 'money', label: 'Money' }] : []), ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
+  const tabs = [{ value: 'overview', label: 'Overview' }, ...(isSuper || can(me, 'tasks') ? [{ value: 'tasks', label: 'Tasks' }] : []), ...(isSuper || can(me, 'questions') ? [{ value: 'questions', label: 'Questions', count: project.openQuestions }] : []), ...(isSuper || can(me, 'files') ? [{ value: 'files', label: 'Files' }] : []), ...(isSuper || can(me, 'payouts') ? [{ value: 'money', label: 'Money' }] : []), ...(seesPeople ? [{ value: 'people', label: 'People' }] : []), ...(isSuper || can(me, 'history') ? [{ value: 'history', label: 'History' }] : [])]
   const tab = tabs.some((t) => t.value === wanted) ? wanted : 'overview'
   const status = TEAM_STATUS[project.status]
   const late = project.status !== 'done' && project.dueDate && project.dueDate < todayKey()
@@ -73,7 +73,7 @@ export default function TeamProjectPage({ id }) {
       </div>
       {project.trashed && <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>This project is in the trash. Only you can see it. It is erased for good after {formatInvoiceDate(eraseDate(project.deletedAt))}.</p>}
 
-      {tabs.length > 1 && <div className="-mx-1 overflow-x-auto px-1"><SegmentedControl value={tab} onChange={(t) => router.replace(t === 'overview' ? base : `${base}?tab=${t}`, { scroll: false })} options={tabs} /></div>}
+      {tabs.length > 1 && <Tabs value={tab} onChange={(t) => router.replace(t === 'overview' ? base : `${base}?tab=${t}`, { scroll: false })} options={tabs} />}
 
       {tab === 'overview' && (
         <>

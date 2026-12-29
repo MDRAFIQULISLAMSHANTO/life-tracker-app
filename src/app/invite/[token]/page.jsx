@@ -74,7 +74,7 @@ export default function InvitePage() {
     )
   }
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-light-gradient p-4 dark:bg-dark-gradient">
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-app p-4">
       <Logo height={44} />
       <Card className="flex w-full max-w-md flex-col gap-4">{body}</Card>
     </main>

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { CalendarClock, Check, Pause, Pencil, Play, Plus, Repeat, SkipForward, Trash2 } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance } from '../../../context/FinanceContext'
-import { formatCurrency } from '../../../utils/formatters'
+import { useMoney } from '../../../context/PrivacyContext'
 import {
   Button,
   Card,
@@ -35,6 +35,7 @@ function monthLabel(monthKey) {
 }
 
 export default function RecurringPage() {
+  const formatCurrency = useMoney()
   const { user, loading } = useAuth()
   const {
     currency,
@@ -186,7 +187,7 @@ export default function RecurringPage() {
                     {rule.description || rule.category}
                   </p>
                   <span
-                    className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                    className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold"
                     style={
                       rule.mode === 'auto'
                         ? { background: 'rgba(var(--accent-rgb),0.14)', color: 'var(--accent)' }

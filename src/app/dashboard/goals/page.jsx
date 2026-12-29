@@ -5,7 +5,7 @@ import { Plus, Target, TrendingUp } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useGrowth } from '../../../context/GrowthContext'
 import { useFinance } from '../../../context/FinanceContext'
-import { formatCurrency } from '../../../utils/formatters'
+import { useMoney } from '../../../context/PrivacyContext'
 import { goalProgress } from '../../../lib/growthMath'
 import { Button, Card, EmptyState, Field, PageHeader, ProgressBar, Select, StatTile } from '../../../components/ui'
 import { GoalCard, GoalFormSheet, useFinanceLinkValue } from '../../../components/growth/GoalBits'
@@ -20,6 +20,7 @@ const TRACK_STATUSES = [
 ]
 
 export default function GoalsPage() {
+  const formatCurrency = useMoney()
   const { user, loading } = useAuth()
   const { goals, tracks, updateTrack, library, updateLibraryItem } = useGrowth()
   const { currency, lifetimeNet } = useFinance()
@@ -127,7 +128,7 @@ export default function GoalsPage() {
             <div key={category}>
               <div className="mb-2 flex items-baseline gap-2">
                 <h3
-                  className="text-[10px] font-bold uppercase tracking-widest"
+                  className="text-xs font-semibold"
                   style={{ color: 'var(--text-3)' }}
                 >
                   {category}

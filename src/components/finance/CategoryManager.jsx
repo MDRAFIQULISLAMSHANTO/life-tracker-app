@@ -29,7 +29,7 @@ export default function CategoryManager({ title, categories = [], onAdd, onRemov
       className="rounded-2xl p-5"
       style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}
     >
-      <h3 className="text-sm font-bold mb-3 uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+      <h3 className="text-sm font-bold mb-3" style={{ color: 'var(--text-3)' }}>
         {title}
       </h3>
 

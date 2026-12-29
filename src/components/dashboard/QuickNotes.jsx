@@ -75,7 +75,7 @@ export default function QuickNotes() {
             type="button"
             onClick={openModal}
             className="flex items-center justify-center w-6 h-6 rounded-lg transition-all"
-            style={{ background: 'var(--accent)', color: '#fff' }}
+            style={{ background: 'var(--accent-fill)', color: '#fff' }}
           >
             <Plus className="w-3 h-3" />
           </button>

@@ -9,16 +9,16 @@ import { MODULE_ICONS } from './moduleIcons'
 export default function ModuleSwitcher({ onNavigate, className = '' }) {
   const current = moduleFor(usePathname()).id
   return (
-    <nav aria-label="Modules" className={`flex gap-1 rounded-2xl p-1 ${className}`} style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+    <nav aria-label="Modules" className={`flex gap-1 rounded-xl p-1 ${className}`} style={{ background: 'var(--input-bg)' }}>
       {MODULES.map((m) => {
         const Icon = MODULE_ICONS[m.id]
         const active = m.id === current
         return (
           <Link key={m.id} href={m.home} onClick={onNavigate} aria-current={active ? 'true' : undefined} title={m.title}
-            className="flex min-h-[48px] min-w-0 flex-auto flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition-transform active:scale-[0.97]"
-            style={{ background: active ? 'var(--card-bg)' : 'transparent', color: active ? 'var(--accent)' : 'var(--text-2)', boxShadow: active ? 'var(--card-shadow)' : 'none' }}>
-            <Icon className="h-4 w-4" aria-hidden />
-            <span className="max-w-full truncate text-[11px] font-bold">{m.label}</span>
+            className="flex min-h-[44px] min-w-0 flex-auto flex-row items-center justify-center gap-1.5 rounded-[10px] px-2 lg:flex-col lg:gap-0.5 lg:px-1"
+            style={active ? { background: 'var(--pill)', color: 'var(--accent)', boxShadow: '0 1px 2px rgba(20,22,31,0.12)' } : { color: 'var(--text-2)' }}>
+            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="max-w-full truncate text-[13px] font-bold lg:text-xs">{m.label}</span>
           </Link>
         )
       })}

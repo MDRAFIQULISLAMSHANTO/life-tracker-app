@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../../../../context/AuthContext'
 import { useFinance } from '../../../../context/FinanceContext'
 import { formatCurrency } from '../../../../utils/formatters'
+import { HideAmounts, useMoney } from '../../../../context/PrivacyContext'
 import { Badge, Button, EmptyState, Field, Input, ProgressBar, SegmentedControl, Select, Sheet } from '../../../../components/ui'
 import { EmiBreakdownChart, PayoffProjection, StatementHistoryChart } from '../../../../components/charts/CardCharts'
 import ExpenseDonutChart from '../../../../components/charts/ExpenseDonutChart'
@@ -61,7 +62,7 @@ const KIND_LABEL = { full: 'Full statement', minimum: 'Minimum due', total: 'Tot
 function Tile({ label, value, hint, tone }) {
   return (
     <div className="glass-card !p-4 min-w-0">
-      <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>{label}</p>
+      <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-3)' }}>{label}</p>
       <p className="text-lg font-extrabold tabular-nums tracking-tight truncate" style={{ color: tone || 'var(--text-1)' }}>{value}</p>
       {hint && <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-2)' }}>{hint}</p>}
     </div>
@@ -69,6 +70,7 @@ function Tile({ label, value, hint, tone }) {
 }
 
 function TxLine({ t, currency, right, onOpen }) {
+  const formatCurrency = useMoney()
   return (
     <div onClick={onOpen ? () => onOpen(t) : undefined}
       className={`flex items-center justify-between gap-3 text-xs py-2 ${onOpen ? 'cursor-pointer hover:opacity-75' : ''}`}
@@ -342,6 +344,7 @@ function SettingsSheet({ open, onClose, card }) {
 // ── Sections ───────────────────────────────────────────────────────────────
 
 function StatementRow({ s, currency, defaultOpen, onOpenTx, onDeleteBank, onEditBank }) {
+  const formatCurrency = useMoney()
   const [open, setOpen] = useState(defaultOpen)
   return (
     <div className="rounded-2xl" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
@@ -394,14 +397,14 @@ function StatementRow({ s, currency, defaultOpen, onOpenTx, onDeleteBank, onEdit
           )}
           {s.payments.length > 0 && (
             <>
-              <p className="text-[10px] font-bold uppercase tracking-widest mt-2 mb-1" style={{ color: 'var(--text-3)' }}>Payments</p>
+              <p className="text-xs font-semibold mt-2 mb-1" style={{ color: 'var(--text-3)' }}>Payments</p>
               {s.payments.map((p) => (
                 <TxLine key={p.id} currency={currency} onOpen={onOpenTx}
                   t={{ ...p, description: `From ${p.fromName}`, category: KIND_LABEL[p.paymentKind] || 'Payment' }} />
               ))}
             </>
           )}
-          <p className="text-[10px] font-bold uppercase tracking-widest mt-3 mb-1" style={{ color: 'var(--text-3)' }}>
+          <p className="text-xs font-semibold mt-3 mb-1" style={{ color: 'var(--text-3)' }}>
             Spent this cycle · {formatCurrency(s.spent, currency)}
           </p>
           {s.spends.length ? s.spends.map((t) => <TxLine key={t.id} t={t} currency={currency} onOpen={onOpenTx} />)
@@ -452,6 +455,7 @@ function EmiEditSheet({ open, onClose, emi, currency }) {
 }
 
 function EmiCard({ card, emi, currency }) {
+  const formatCurrency = useMoney()
   const [editing, setEditing] = useState(false)
   const { closeCardEmi, deleteCardEmi } = useFinance()
   const pr = emiProgress(card, emi)
@@ -495,6 +499,7 @@ function EmiCard({ card, emi, currency }) {
 }
 
 function PayoffCard({ card, ledger, currency }) {
+  const formatCurrency = useMoney()
   const { setCardPayoffTarget } = useFinance()
   const target = card.payoffTarget
   const thisMonth = todayISO().slice(0, 7)
@@ -561,7 +566,7 @@ function PayoffCard({ card, ledger, currency }) {
                 </p>
               </>
             )}
-            <div className="mt-3"><PayoffProjection rows={plan.rows} owedNow={ledger.owed} currency={currency} /></div>
+            <div className="mt-3"><HideAmounts><PayoffProjection rows={plan.rows} owedNow={ledger.owed} currency={currency} /></HideAmounts></div>
             {ledger.current?.minDue > plan.monthly && (
               <p className="mt-2 text-[11px]" style={{ color: 'var(--warning)' }}>
                 This month&apos;s minimum due ({formatCurrency(ledger.current.minDue, currency)}) is higher than the plan — pay at least the minimum.
@@ -690,6 +695,7 @@ const TABS = [
 ]
 
 export default function CardPage() {
+  const formatCurrency = useMoney()
   const { id } = useParams()
   const router = useRouter()
   const { user, loading } = useAuth()
@@ -761,11 +767,11 @@ export default function CardPage() {
         </div>
         <div className="grid grid-cols-2 gap-4">
           <button type="button" onClick={() => setTab('activity')} className="text-left min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Total outstanding</p>
+            <p className="text-xs font-semibold text-white/70">Total outstanding</p>
             <p className="text-2xl sm:text-4xl font-extrabold tabular-nums tracking-tight truncate">{formatCurrency(ledger.owed, currency)}</p>
           </button>
           <button type="button" onClick={() => st && openStatement(st.close)} className="text-left min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">Bill to pay</p>
+            <p className="text-xs font-semibold text-white/70">Bill to pay</p>
             <p className="text-2xl sm:text-4xl font-extrabold tabular-nums tracking-tight truncate">{formatCurrency(st?.remaining || 0, currency)}</p>
             {st && st.remaining > 0 && (
               <p className="text-[11px] text-white/75">min {formatCurrency(st.minRemaining, currency)} · due {fmtDate(st.due)}{dueIn !== null && dueIn < 0 ? ' · overdue' : ''}</p>
@@ -839,9 +845,9 @@ export default function CardPage() {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <StatementHistoryChart statements={ledger.statements} currency={currency} onSelect={openStatement} />
-            <ExpenseDonutChart data={cardCategories} title="Card spending" subtitle="Last 3 statements + this cycle · tap a category"
-              onSelect={(name) => router.push(ledgerHref({ account: card.id, category: name, all: true }))} />
+            <HideAmounts><StatementHistoryChart statements={ledger.statements} currency={currency} onSelect={openStatement} /></HideAmounts>
+            <HideAmounts><ExpenseDonutChart data={cardCategories} title="Card spending" subtitle="Last 3 statements + this cycle · tap a category"
+              onSelect={(name) => router.push(ledgerHref({ account: card.id, category: name, all: true }))} /></HideAmounts>
           </div>
 
           <PayoffCard card={card} ledger={ledger} currency={currency} />
@@ -887,7 +893,7 @@ export default function CardPage() {
           ) : (
             <p className="text-sm" style={{ color: 'var(--text-3)' }}>No EMIs. Convert a big purchase to pay it off over months.</p>
           )}
-          {emiRows.length > 0 && <div className="mt-4"><EmiBreakdownChart rows={emiRows} currency={currency} /></div>}
+          {emiRows.length > 0 && <div className="mt-4"><HideAmounts><EmiBreakdownChart rows={emiRows} currency={currency} /></HideAmounts></div>}
           {ledger.emiUnbilled > 0 && (
             <p className="mt-3 text-xs" style={{ color: 'var(--text-2)' }}>
               {formatCurrency(ledger.emiUnbilled, currency)} of EMI principal is still to be billed — it counts against your limit but isn&apos;t due yet.

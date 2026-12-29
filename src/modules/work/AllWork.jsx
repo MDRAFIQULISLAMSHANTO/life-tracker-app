@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Download, ListChecks, Plus } from 'lucide-react'
+import { Download, ListChecks, Plus, SlidersHorizontal } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { todayKey } from '../../lib/growthMath'
-import { Badge, Button, Card, CardSkeleton, EmptyState, Input, PageHeader, SegmentedControl, Select } from '../../components/ui'
+import { Badge, Button, Card, CardSkeleton, EmptyState, Input, PageHeader, Select, Tabs } from '../../components/ui'
 import { can } from '../people/permissions'
 import { projectColors } from '../project/colors'
 import QuestionItem from '../questions/QuestionItem'
@@ -19,7 +19,7 @@ import { useAllWork } from './useAllWork'
 import { GROUPS, VIEWS, filterTasks, groupTasks, tasksCsv } from './views'
 
 const PAGE = 100
-const compact = { width: 'auto', minHeight: 44 }
+const compact = { minHeight: 44 }
 const Dot = ({ color }) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
 
 export default function AllWork() {
@@ -41,7 +41,9 @@ export default function AllWork() {
   const [search, setSearch] = useState('')
   const [done, setDone] = useState(false)
   const [count, setCount] = useState(PAGE)
+  const [filters, setFilters] = useState(false)
   const [adding, setAdding] = useState(false)
+  const asked = params.get('new') === '1' // the + menu on a phone
   const w = useAllWork({ done })
   const { statusOf, setStatus, sheet } = useSetStatus()
   const today = todayKey()
@@ -82,13 +84,13 @@ export default function AllWork() {
           {mayAdd && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> New task</Button>}
         </>} />
 
-      <div className="-mx-1 overflow-x-auto px-1"><SegmentedControl value={view} onChange={(v) => go({ view: v === 'list' ? '' : v })} options={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }, { value: 'timeline', label: 'Timeline' }, { value: 'questions', label: `Questions ${w.questions.filter((q) => q.status === 'open').length || ''}`.trim() }]} /></div>
+      <Tabs value={view} onChange={(v) => go({ view: v === 'list' ? '' : v })} options={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }, { value: 'timeline', label: 'Timeline' }, { value: 'questions', label: 'Questions', count: w.questions.filter((q) => q.status === 'open').length }]} />
 
       {view !== 'questions' && (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Quick views">
+        <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:px-0" role="group" aria-label="Quick views">
           {Object.entries(VIEWS).filter(([k]) => k === 'all' || k === quick || counts[k] > 0).map(([k, v]) => (
             <button key={k} type="button" aria-pressed={quick === k} onClick={() => go({ show: k === 'all' ? '' : k })} className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold"
-              style={quick === k ? { background: 'var(--accent)', color: 'var(--on-accent, #fff)' } : { background: 'var(--card-bg)', color: 'var(--text-1)', border: '1px solid var(--card-border)' }}>
+              style={quick === k ? { background: 'var(--accent-fill)', color: '#fff' } : { background: 'var(--card-bg)', color: 'var(--text-1)', border: '1px solid var(--card-border)' }}>
               {v.label} <span className="tabular-nums" style={{ opacity: 0.75 }}>{counts[k]}</span>
             </button>
           ))}
@@ -96,11 +98,14 @@ export default function AllWork() {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or ID" aria-label="Search" style={{ width: 'auto', flex: '1 1 170px', maxWidth: 300, minHeight: 44 }} />
-        <Select aria-label="Project" value={project} onChange={(e) => go({ project: e.target.value })} style={compact}><option value="">All projects</option>{w.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
-        {w.people.length > 1 && <Select aria-label="Person" value={person} onChange={(e) => go({ person: e.target.value })} style={compact}><option value="">Everyone</option>{w.people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}{view !== 'questions' && <option value="nobody">No person</option>}</Select>}
-        {view === 'list' && <Select aria-label="Group" value={group} onChange={(e) => go({ group: e.target.value === 'project' ? '' : e.target.value })} style={compact}>{Object.entries(GROUPS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}
+        <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or ID" aria-label="Search" style={{ width: 'auto', flex: '1 1 150px', maxWidth: 300, minHeight: 44 }} />
+        <span className="sm:hidden"><Button variant="secondary" aria-expanded={filters} onClick={() => setFilters(!filters)}><SlidersHorizontal className="h-4 w-4" /> Filter{project || person || group !== 'project' ? ' on' : ''}</Button></span>
+        <div className={`${filters ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 sm:contents`}>
+        <Select aria-label="Project" value={project} onChange={(e) => go({ project: e.target.value })} className="sm:!w-auto" style={compact}><option value="">All projects</option>{w.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
+        {w.people.length > 1 && <Select aria-label="Person" value={person} onChange={(e) => go({ person: e.target.value })} className="sm:!w-auto" style={compact}><option value="">Everyone</option>{w.people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}{view !== 'questions' && <option value="nobody">No person</option>}</Select>}
+        {view === 'list' && <Select aria-label="Group" value={group} onChange={(e) => go({ group: e.target.value === 'project' ? '' : e.target.value })} className="sm:!w-auto" style={compact}>{Object.entries(GROUPS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}
         <Button variant="ghost" aria-pressed={done} onClick={() => setDone(!done)}>{view === 'questions' ? (done ? 'Hide answered' : 'Show answered') : done ? 'Hide finished' : 'Show finished'}</Button>
+        </div>
       </div>
 
       {w.failed && <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>Some projects could not be loaded. Reload to try again.</p>}
@@ -114,7 +119,7 @@ export default function AllWork() {
           {g.items.map((t) => (
             <div key={`${t.projectId}${t.id}`} className="flex min-h-[56px] items-center gap-3 border-t py-2" style={{ borderColor: 'var(--card-border)' }}>
               {row(t, group !== 'project')}
-              {allowed(t).length > 0 ? <StatusSelect task={t} status={t.status} allowed={allowed(t)} onChange={(x, s) => setStatus(original(x), s)} style={{ width: 'auto', maxWidth: '9.5rem' }} /> : <Badge color={STATUS[t.status].color}>{STATUS[t.status].label}</Badge>}
+              {allowed(t).length > 0 ? <StatusSelect task={t} status={t.status} allowed={allowed(t)} onChange={(x, s) => setStatus(original(x), s)} style={{ width: 'auto', maxWidth: 'min(9.5rem, 34vw)' }} /> : <Badge color={STATUS[t.status].color}>{STATUS[t.status].label}</Badge>}
             </div>
           ))}
         </Card>
@@ -153,7 +158,7 @@ export default function AllWork() {
       {view === 'questions' && (questions.length || !w.loading) && (questions.length
         ? <Card className="flex flex-col gap-2">{questions.map((q) => <QuestionItem key={`${q.projectId}${q.id}`} projectId={q.projectId} projectName={q.projectName} question={q} who={w.accessOf(q.projectId)} nameOf={w.nameOf} />)}</Card>
         : <Card><p className="text-sm" style={{ color: 'var(--text-2)' }}>No questions here.</p></Card>)}
-      {adding && <NewTask projects={w.projects} membersOf={w.membersOf} isSuper={w.isSuper} start={project} onClose={() => setAdding(false)} />}
+      {(adding || (asked && !w.loading)) && <NewTask projects={w.projects} membersOf={w.membersOf} isSuper={w.isSuper} start={project} onClose={() => { setAdding(false); if (asked) go({ new: '' }) }} />}
       {sheet}
     </div>
   )

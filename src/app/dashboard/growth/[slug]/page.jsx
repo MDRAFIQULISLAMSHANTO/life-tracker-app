@@ -47,7 +47,7 @@ export default function ReferencePage() {
               {page.title}
             </h1>
             {page.group && (
-              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+              <p className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>
                 {page.group}
               </p>
             )}

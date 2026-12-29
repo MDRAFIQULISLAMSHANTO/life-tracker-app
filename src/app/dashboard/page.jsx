@@ -99,7 +99,7 @@ export default function DashboardPage() {
         <ModuleCard id="project" title="Projects" href="/dashboard/work"
           stats={[
             { label: 'Active projects', value: work.active.length + team.projects.filter((p) => p.status === 'active').length, href: '/dashboard/projects?status=active' },
-            { label: 'Open tasks', value: work.openTasks.length, href: '/dashboard/work#tasks' },
+            { label: 'Open tasks', value: work.openTasks.length + team.myTasks.filter((t) => t.leadId === user?.uid || t.assigneeIds.includes(user?.uid)).length, href: '/dashboard/work#tasks' },
             { label: 'Clients owe you', value: mask(formatSums(work.due, currency)), href: '/dashboard/invoices?status=unpaid' },
             { label: 'Overdue invoices', value: work.overdue.length, tone: work.overdue.length ? 'var(--danger)' : undefined, href: '/dashboard/invoices?status=overdue' },
           ]}

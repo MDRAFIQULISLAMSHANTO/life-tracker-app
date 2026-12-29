@@ -93,7 +93,7 @@ function Parts({ project, task, who, all, nameOf, mayAdd, status }) {
         return (
           <div key={t.id} className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2" style={{ background: 'var(--input-bg)' }}>
             <TaskSummary projectId={project.id} prefix={project.taskPrefix} task={t} person={t.leadId ? nameOf(t.leadId) : ''} />
-            {allowed.length ? <StatusSelect task={t} status={status.statusOf(t)} allowed={allowed} onChange={status.setStatus} style={{ width: 'auto', background: 'var(--card-bg)' }} /> : <Badge color={STATUS[t.status].color}>{STATUS[t.status].label}</Badge>}
+            {allowed.length ? <StatusSelect task={t} status={status.statusOf(t)} allowed={allowed} onChange={status.setStatus} style={{ width: 'auto', maxWidth: 'min(9.5rem, 34vw)', backgroundColor: 'var(--card-bg)' }} /> : <Badge color={STATUS[t.status].color}>{STATUS[t.status].label}</Badge>}
           </div>
         )
       })}

@@ -23,7 +23,7 @@ export function projectRoute(handler) {
 
 /** The same, for routes that don't depend on team projects being on. */
 export function apiRoute(handler) {
-  return async (req, { params } = {}) => {
+  return async (req, ctx) => {
     if (!isAdminConfigured()) return Response.json({ error: 'This is unavailable: the server is missing its credentials.' }, { status: 500 })
     try {
       const caller = await verifyBearer(req)
@@ -35,7 +35,7 @@ export function apiRoute(handler) {
         try { body = text ? JSON.parse(text) : {} } catch { throw new ApiError(400, 'Invalid request.') }
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'Invalid request.')
       }
-      const out = await handler({ req, params, body, caller, db: adminDb() })
+      const out = await handler({ req, params: await ctx?.params, body, caller, db: adminDb() })
       return Response.json({ ok: true, ...out }, { headers: { 'Cache-Control': 'no-store' } })
     } catch (e) {
       if (e instanceof ApiError) return Response.json({ error: e.message, ...e.extra }, { status: e.status })

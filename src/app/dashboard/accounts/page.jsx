@@ -7,7 +7,8 @@ import Link from 'next/link'
 import { ArrowDownCircle, ArrowUpCircle, ArrowLeftRight, X, CreditCard, Building2, ChevronRight } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, creditOwed } from '../../../context/FinanceContext'
-import { formatCurrency } from '../../../utils/formatters'
+import { monthLabel } from '../../../utils/formatters'
+import { useMoney, HideAmounts } from '../../../context/PrivacyContext'
 import AccountBalanceChart from '../../../components/charts/AccountBalanceChart'
 import TransactionEditSheet from '../../../components/finance/TransactionEditSheet'
 import { SegmentedControl } from '../../../components/ui'
@@ -70,6 +71,7 @@ export default function AccountsPage() {
 }
 
 function Accounts() {
+  const formatCurrency = useMoney()
   const router = useRouter()
   const params = useSearchParams()
   const { user, loading } = useAuth()
@@ -169,7 +171,7 @@ function Accounts() {
             </button>
           )}
           <div className="glass-card !p-4">
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-0.5" style={{ color: 'var(--text-3)' }}>{isPastMonth ? `Total at end of ${ledgerMonthKey}` : 'Total'}</p>
+            <p className="text-xs font-semibold mb-0.5" style={{ color: 'var(--text-3)' }}>{isPastMonth ? `Total at end of ${monthLabel(ledgerMonthKey)}` : 'Total'}</p>
             <p className="text-xl font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{formatCurrency(total, currency)}</p>
           </div>
         </div>
@@ -177,7 +179,7 @@ function Accounts() {
 
       {/* Bank cards scroll row */}
       {accounts.length > 0 ? (
-        <div className="scroll-touch flex gap-4 overflow-x-auto pb-2 -mx-1 px-1" style={{ scrollSnapType: 'x mandatory' }}>
+        <div className="scroll-touch flex gap-4 overflow-x-auto pb-3 pt-1 -mx-1 px-1" style={{ scrollSnapType: 'x mandatory' }}>
           {accounts.map((a, idx) => {
             const bal = Number(balances[a.id] || 0)
             const isActive = a.id === active
@@ -194,28 +196,25 @@ function Accounts() {
                 style={{
                   width: 260,
                   background: isCredit ? CREDIT_GRADIENT : CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
-                  boxShadow: isActive
-                    ? `0 16px 48px rgba(0,0,0,0.25), 0 0 0 3px rgba(255,255,255,0.3)`
-                    : '0 8px 24px rgba(0,0,0,0.15)',
+                  boxShadow: isActive ? '0 0 0 2px var(--color-background-body), 0 0 0 4px var(--accent)' : 'none',
                   scrollSnapAlign: 'start',
                   opacity: isActive ? 1 : 0.75,
-                  transform: isActive ? 'translateY(-4px) scale(1.01)' : 'none',
-                  transition: 'all 0.3s cubic-bezier(0.34,1.56,0.64,1)',
+                  transition: 'opacity 0.2s ease',
                 }}
               >
                 {/* Card chip decoration */}
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-2">
                     <CreditCard className="w-5 h-5 text-white/80" />
-                    <span className="text-xs font-bold text-white/80 uppercase tracking-wider">Livio</span>
+                    <span className="text-xs font-semibold text-white/80">Livio</span>
                   </div>
                   {isCredit
-                    ? <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full text-white" style={{ background: 'rgba(255,255,255,0.18)' }}>Credit</span>
+                    ? <span className="text-xs font-semibold px-2 py-0.5 rounded-full text-white" style={{ background: 'rgba(255,255,255,0.18)' }}>Credit</span>
                     : <Building2 className="w-5 h-5 text-white/60" />}
                 </div>
                 {isCredit ? (
                   <>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">Owed</p>
+                    <p className="text-xs font-semibold text-white/70">Owed</p>
                     <p className="text-2xl font-extrabold text-white tabular-nums mb-1">
                       {formatCurrency(owed, currency)}
                     </p>
@@ -245,7 +244,7 @@ function Accounts() {
                 {isActive && (
                   <div className="mt-3 flex items-center gap-1.5">
                     <div className="w-1.5 h-1.5 rounded-full surface-1 animate-pulse" />
-                    <span className="text-[10px] font-bold text-white/70 uppercase tracking-wider">Active</span>
+                    <span className="text-xs font-semibold text-white/70">Active</span>
                   </div>
                 )}
               </button>
@@ -263,21 +262,21 @@ function Accounts() {
       {accounts.length > 0 && (
         <>
           {debt > 0 && (
-            <div className="grid grid-cols-3 gap-3">
-              {[['Cash & bank', assets, 'var(--text-1)'], ['Card debt', debt, 'var(--danger)'], ['Net worth', assets - debt, assets - debt >= 0 ? 'var(--success)' : 'var(--danger)']].map(([l, v, c]) => (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&>:last-child]:col-span-2 sm:[&>:last-child]:col-span-1">
+              {[['Cash & bank', assets, 'var(--text-1)'], ['Card debt', debt, 'var(--danger)'], ['Left after cards', assets - debt, assets - debt >= 0 ? 'var(--success)' : 'var(--danger)']].map(([l, v, c]) => (
                 <div key={l} className="glass-card !p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>{l}</p>
+                  <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-3)' }}>{l}</p>
                   <p className="text-base sm:text-lg font-extrabold tabular-nums truncate" style={{ color: c }}>{formatCurrency(v, currency)}</p>
                 </div>
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <HideAmounts className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <AccountBalanceChart rows={accounts.map((a) => ({ ...a, balance: Number(balances[a.id] || 0) }))} currency={currency}
               onSelect={(row) => (row.kind === 'credit' ? router.push(accountHref(row)) : setActive(row.id))} />
             <MonthlyTrendChart data={flow} currency={currency} title={`${activeAccount?.name || 'Account'} — 6 months`} subtitle="In and out of this account · tap a month"
               onSelect={(row) => router.push(ledgerHref({ month: row.key, account: active }))} />
-          </div>
+          </HideAmounts>
         </>
       )}
 
@@ -289,7 +288,7 @@ function Accounts() {
               {activeAccount?.name || 'Account'} — Transactions
             </h2>
             <SegmentedControl size="sm" value={txScope} onChange={setTxScope}
-              options={[{ value: 'month', label: ledgerMonthKey }, { value: 'all', label: 'All' }]} />
+              options={[{ value: 'month', label: monthLabel(ledgerMonthKey) }, { value: 'all', label: 'All' }]} />
           </div>
           {activeAccount?.kind === 'credit' && (
             <Link

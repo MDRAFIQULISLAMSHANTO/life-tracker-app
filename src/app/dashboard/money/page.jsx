@@ -56,7 +56,7 @@ export default function AccountingDashboard() {
           ['This month', `${mask(formatCurrency(monthNet, currency))}`, monthNet >= 0 ? 'var(--success)' : 'var(--danger)', '/dashboard/ledger'],
         ].map(([label, value, tone, href]) => (
           <Link key={label} href={href} className="glass-card !p-4 block">
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>{label}</p>
+            <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-3)' }}>{label}</p>
             <p className="text-base sm:text-lg font-extrabold tabular-nums truncate" style={{ color: tone || 'var(--text-1)' }}>{value}</p>
           </Link>
         ))}
@@ -67,7 +67,7 @@ export default function AccountingDashboard() {
       <FinanceOverview>
       {/* Accounts */}
       <section>
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>Accounts</p>
+        <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-3)' }}>Accounts</p>
         <div className="scroll-touch flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
           {viewBalances.map((a) => {
             const isCard = a.kind === 'credit'
@@ -99,7 +99,7 @@ export default function AccountingDashboard() {
 
       {/* Apps */}
       <section>
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>Tools</p>
+        <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-3)' }}>Tools</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           <AppTile href="/dashboard/ledger" icon={ArrowLeftRight} label="Ledger" stat={`In ${m(monthIncome)} · Out ${m(monthExpense)}`} hint="Every entry, search, import" />
           <AppTile href="/dashboard/accounts" icon={Wallet} label="Accounts" stat={`${accounts.length} account${accounts.length === 1 ? '' : 's'}`} hint="Balances & transfers" />

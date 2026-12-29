@@ -1,8 +1,13 @@
+import './layers.css'
+import '@astryxdesign/core/reset.css'
+import '@astryxdesign/core/astryx.css'
+import '../theme/livio.css'
 import './globals.css'
 import localFont from 'next/font/local'
 import { AuthProvider } from '../context/AuthContext'
 import { FinanceProvider } from '../context/FinanceContext'
 import { ThemeProvider } from '../context/ThemeContext'
+import { themeScript } from '../theme/script'
 import ServiceWorkerRegistrar from '../components/ServiceWorkerRegistrar'
 
 // The font file lives in the repo (Plus Jakarta Sans, variable, OFL licence).
@@ -65,15 +70,16 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#6366f1' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d1117' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#171a22' },
   ],
   viewportFit: 'cover',
 }
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={jakarta.variable} suppressHydrationWarning>
+    <html lang="en" className={jakarta.variable} data-astryx-theme="livio" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <ThemeProvider>
           <AuthProvider>

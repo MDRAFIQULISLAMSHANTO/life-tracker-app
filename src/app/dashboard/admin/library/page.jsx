@@ -195,7 +195,7 @@ export default function AdminLibraryPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-1">
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+          <h2 className="mb-3 text-sm font-bold" style={{ color: 'var(--text-3)' }}>
             Pages ({pages.length})
           </h2>
           <div className="space-y-1">
@@ -214,7 +214,7 @@ export default function AdminLibraryPage() {
                 <span className="min-w-0 flex-1 truncate">{p.title}</span>
                 {p.audience === 'everyone' && (
                   <span
-                    className="shrink-0 rounded px-1 text-[9px] font-bold uppercase tracking-wide"
+                    className="shrink-0 rounded px-1 text-xs font-semibold"
                     style={{ background: 'rgba(var(--accent-rgb),0.14)', color: 'var(--accent)' }}
                   >
                     Public
@@ -321,7 +321,7 @@ export default function AdminLibraryPage() {
           </div>
 
           <div className="mt-5">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+            <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-3)' }}>
               Preview
             </p>
             {/*

@@ -109,7 +109,7 @@ function ProjectsTab({ onNew }) {
       {groups.map(([group, items]) => (
         <section key={group}>
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>{group} · {items.length}</p>
+            <p className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>{group} · {items.length}</p>
             <button type="button" onClick={() => onNew(group === UNCATEGORISED ? '' : group)} className="text-xs font-bold flex items-center gap-1" style={{ color: 'var(--accent)' }}>
               <Plus className="w-3.5 h-3.5" /> Add
             </button>
@@ -186,7 +186,7 @@ function PlaybookTab() {
           </div>
           {referenceGroups.map(([group, items]) => (
             <div key={group}>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>{group}</p>
+              <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-3)' }}>{group}</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((r) => (
                   <Link key={r.slug} href={`/dashboard/growth/${r.slug}`}
@@ -271,22 +271,22 @@ function Growth() {
         <button type="button" onClick={() => setTab('today')} className="glass-card !p-4 flex items-center gap-3 text-left">
           <ProgressRing value={completion.pct} size={48} stroke={5} />
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>Habits today</p>
+            <p className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>Habits today</p>
             <p className="text-base font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{completion.done}/{completion.total}</p>
           </div>
         </button>
         <Link href="/dashboard/habits" className="glass-card !p-4 block">
-          <p className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-1" style={{ color: 'var(--text-3)' }}><Flame className="w-3 h-3" /> Best streak</p>
+          <p className="text-xs font-semibold flex items-center gap-1" style={{ color: 'var(--text-3)' }}><Flame className="w-3 h-3" /> Best streak</p>
           <p className="text-base font-extrabold" style={{ color: 'var(--text-1)' }}>{bestStreak.streak ? `${bestStreak.streak} days` : '—'}</p>
           <p className="text-xs truncate" style={{ color: 'var(--text-2)' }}>{bestStreak.name || 'Tick a habit to start'}</p>
         </Link>
         <Link href="/dashboard/tasks" className="glass-card !p-4 block">
-          <p className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-1" style={{ color: 'var(--text-3)' }}><ListChecks className="w-3 h-3" /> Tasks</p>
+          <p className="text-xs font-semibold flex items-center gap-1" style={{ color: 'var(--text-3)' }}><ListChecks className="w-3 h-3" /> Tasks</p>
           <p className="text-base font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{openTasks.length} open</p>
           <p className="text-xs" style={{ color: dueToday ? 'var(--warning)' : 'var(--text-2)' }}>{dueToday ? `${dueToday} due today or late` : 'Nothing due today'}</p>
         </Link>
         <button type="button" onClick={() => setTab('projects')} className="glass-card !p-4 text-left">
-          <p className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-1" style={{ color: 'var(--text-3)' }}><Target className="w-3 h-3" /> Projects</p>
+          <p className="text-xs font-semibold flex items-center gap-1" style={{ color: 'var(--text-3)' }}><Target className="w-3 h-3" /> Projects</p>
           <p className="text-base font-extrabold tabular-nums" style={{ color: 'var(--text-1)' }}>{activeProjects} active</p>
           <p className="text-xs" style={{ color: 'var(--text-2)' }}>Tap a card to open it</p>
         </button>

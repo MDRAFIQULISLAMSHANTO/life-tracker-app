@@ -197,7 +197,7 @@ export default function AccountManager({ accounts, onAdd, onRename, onDelete, on
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <CreditCard className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-          <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>Accounts</h3>
+          <h3 className="text-sm font-bold" style={{ color: 'var(--text-3)' }}>Accounts</h3>
         </div>
         <button
           type="button"

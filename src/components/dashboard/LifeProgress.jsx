@@ -13,7 +13,7 @@ function Tile({ href, icon: Icon, label, children }) {
   return (
     <Link href={href} className="glass-card !p-4 flex flex-col gap-2 transition-transform hover:-translate-y-0.5 active:scale-[0.99]">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5" style={{ color: 'var(--text-3)' }}>
+        <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--text-3)' }}>
           <Icon className="w-3.5 h-3.5" /> {label}
         </span>
         <ChevronRight className="w-4 h-4 opacity-40" style={{ color: 'var(--text-3)' }} />
@@ -40,7 +40,7 @@ export default function LifeProgress({ savingsRate = 0, monthName = 'This month'
   return (
     <section aria-label="My progress">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: 'var(--text-3)' }}>My progress</h2>
+        <h2 className="text-sm font-extrabold" style={{ color: 'var(--text-3)' }}>My progress</h2>
         <Link href="/dashboard/growth" className="text-xs font-bold" style={{ color: 'var(--accent)' }}>Growth →</Link>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { ArrowLeftRight, Home, Plus, ScanLine, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, Home, ListPlus, Plus, ScanLine, Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
 import { Sheet } from '../ui'
 import TransactionForm from '../finance/TransactionForm'
 import CaptureSheet from '../ai/CaptureSheet'
+import { openAi } from '../chat/openAi'
+import { TEAM_ENABLED } from '../../modules/project/fields'
 import { isActivePath, moduleFor, moduleItems } from '../../lib/modules'
 import { ICONS } from './moduleIcons'
 
@@ -20,34 +22,19 @@ function tabsFor(current) {
 }
 
 const ACTIONS = [
+  { id: 'chat', label: 'Ask Livio AI', Icon: Sparkles },
   { id: 'ai', label: 'Scan / speak', Icon: ScanLine },
   { id: 'income', label: 'Income', Icon: TrendingUp },
   { id: 'expense', label: 'Expense', Icon: TrendingDown },
   { id: 'transfer', label: 'Transfer', Icon: ArrowLeftRight, navigate: '/dashboard/accounts?transfer=1' },
+  ...(TEAM_ENABLED ? [{ id: 'task', label: 'New task', Icon: ListPlus, navigate: '/dashboard/all-work?new=1' }] : []),
 ]
 
 export default function MobileTabBar() {
   const [open, setOpen] = useState(false)
   const [modal, setModal] = useState(null)
-  const pillRefs = useRef([])
   const router = useRouter()
   const pathname = usePathname()
-
-  useEffect(() => {
-    if (!open) return
-    import('gsap')
-      .then(({ gsap }) => {
-        const pills = pillRefs.current.filter(Boolean)
-        if (pills.length) {
-          gsap.fromTo(
-            pills,
-            { y: 18, opacity: 0, scale: 0.84 },
-            { y: 0, opacity: 1, scale: 1, duration: 0.3, stagger: 0.065, ease: 'back.out(2.0)' }
-          )
-        }
-      })
-      .catch(() => {})
-  }, [open])
 
   // Close the action menu whenever the route changes
   useEffect(() => {
@@ -56,7 +43,8 @@ export default function MobileTabBar() {
 
   const handleAction = (action) => {
     setOpen(false)
-    if (action.navigate) router.push(action.navigate)
+    if (action.id === 'chat') openAi()
+    else if (action.navigate) router.push(action.navigate)
     else setModal(action.id)
   }
 
@@ -78,7 +66,7 @@ export default function MobileTabBar() {
           type="button"
           aria-label="Close quick add"
           className="fixed inset-0 z-40 lg:hidden"
-          style={{ background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' }}
+          style={{ background: 'rgba(8,10,16,0.55)' }}
           onClick={() => setOpen(false)}
         />
       )}
@@ -88,21 +76,16 @@ export default function MobileTabBar() {
           className="fixed z-50 flex flex-col items-end gap-3 lg:hidden"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 9rem)', right: '1.25rem' }}
         >
-          {ACTIONS.map((action, i) => (
+          {ACTIONS.map((action) => (
             <button
               key={action.id}
-              ref={(el) => {
-                pillRefs.current[i] = el
-              }}
               type="button"
               onClick={() => handleAction(action)}
-              className="flex items-center gap-2.5 rounded-full px-5 py-2.5 text-sm font-bold text-white"
+              className="flex min-h-[48px] items-center gap-3 rounded-full px-5 text-[15px] font-bold"
               style={{
-                background: 'rgba(255,255,255,0.18)',
-                backdropFilter: 'blur(30px) saturate(1.6)',
-                WebkitBackdropFilter: 'blur(30px) saturate(1.6)',
-                border: '1px solid rgba(255,255,255,0.32)',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.16)',
+                background: 'var(--card-bg)',
+                color: 'var(--text-1)',
+                boxShadow: '0 4px 16px rgba(8,10,16,0.24)',
               }}
             >
               <action.Icon className="h-4 w-4" strokeWidth={2.2} />
@@ -122,18 +105,17 @@ export default function MobileTabBar() {
           height: 54,
           bottom: 'calc(env(safe-area-inset-bottom) + 4.75rem)',
           right: '1.25rem',
-          background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-          boxShadow: '0 8px 28px rgba(99,102,241,0.45)',
-          border: '1px solid rgba(255,255,255,0.18)',
+          background: 'var(--accent-fill)',
+          boxShadow: '0 4px 16px rgba(8,10,16,0.28)',
         }}
-        aria-label={open ? 'Close quick add' : 'Quick add'}
+        aria-label={open ? 'Close the add menu' : 'Add'}
         aria-expanded={open}
       >
         <Plus
           className="h-6 w-6"
           strokeWidth={2.5}
           style={{
-            transition: 'transform 0.28s cubic-bezier(0.34,1.56,0.64,1)',
+            transition: 'transform 0.2s ease-out',
             transform: open ? 'rotate(45deg)' : 'none',
           }}
         />
@@ -142,7 +124,7 @@ export default function MobileTabBar() {
       {/* Bottom tab bar */}
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-40 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 lg:hidden print:hidden"
         style={{
           background: 'var(--topbar-bg)',
           backdropFilter: 'var(--blur)',
@@ -160,10 +142,10 @@ export default function MobileTabBar() {
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className="flex flex-1 flex-col items-center gap-1 py-2.5 transition-transform active:scale-95"
-                style={{ color: active ? 'var(--accent)' : 'var(--text-3)', minHeight: 56 }}
+                style={{ color: active ? 'var(--accent)' : 'var(--text-2)', minHeight: 56 }}
               >
                 <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} aria-hidden />
-                <span className="text-[10px] font-bold tracking-tight">{label}</span>
+                <span className="text-[11px] font-semibold">{label}</span>
               </Link>
             )
           })}

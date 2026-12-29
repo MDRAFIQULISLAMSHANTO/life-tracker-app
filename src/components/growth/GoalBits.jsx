@@ -6,7 +6,7 @@ import { BookOpen, Check, ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { useGrowth } from '../../context/GrowthContext'
 import { useFinance } from '../../context/FinanceContext'
 import { goalPacing, goalProgress, todayKey } from '../../lib/growthMath'
-import { formatCurrency } from '../../utils/formatters'
+import { useMoney } from '../../context/PrivacyContext'
 import { Badge, Button, Card, Field, Input, ProgressBar, ProgressRing, Select, Sheet, Textarea } from '../ui'
 
 /**
@@ -94,6 +94,7 @@ export function MilestoneList({ goal }) {
 }
 
 export function GoalCard({ goal, subGoals = [], defaultOpen = false }) {
+  const formatCurrency = useMoney()
   const { currency } = useFinance()
   const getFinanceValue = useFinanceLinkValue()
   const [open, setOpen] = useState(defaultOpen)

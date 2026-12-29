@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import { BarChart3, ChevronDown, Download, FileSpreadsheet, TrendingDown, TrendingUp, Upload } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance, countsAsCashflow } from '../../../context/FinanceContext'
-import { formatCurrency } from '../../../utils/formatters'
+import { monthLabel } from '../../../utils/formatters'
+import { useMoney, HideAmounts } from '../../../context/PrivacyContext'
 import ExpenseDonutChart from '../../../components/charts/ExpenseDonutChart'
 import DailyTrendChart from '../../../components/charts/DailyTrendChart'
 import { downloadMonthExcelReport } from '../../../lib/excelFinance'
@@ -41,6 +42,7 @@ const cardStyle = {
 }
 
 export default function ReportsPage() {
+  const formatCurrency = useMoney()
   const { user, loading } = useAuth()
   const [importOpen, setImportOpen] = useState(false)
 
@@ -111,7 +113,7 @@ export default function ReportsPage() {
           </h1>
           <p className="mt-2 text-sm sm:text-base font-medium" style={{ color: 'var(--text-2)' }}>
             Overview for{' '}
-            <span className="font-semibold" style={{ color: 'var(--accent)' }}>{ledgerMonthKey}</span>
+            <span className="font-semibold" style={{ color: 'var(--accent)' }}>{monthLabel(ledgerMonthKey)}</span>
             {' '}· Export to Excel, or import from Excel, CSV or Google Sheets.
           </p>
         </div>
@@ -168,7 +170,7 @@ export default function ReportsPage() {
               style={{
                 flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 gap: 8, padding: '10px 16px', minHeight: 44, borderRadius: 12, border: 'none',
-                background: 'var(--accent)',
+                background: 'var(--accent-fill)',
                 color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer',
                 fontFamily: 'inherit',
               }}
@@ -201,10 +203,10 @@ export default function ReportsPage() {
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <HideAmounts className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ExpenseDonutChart data={expenseByCategory} />
         <DailyTrendChart data={trendMonth} />
-      </div>
+      </HideAmounts>
 
       {importOpen && <ImportSheet open onClose={() => setImportOpen(false)} />}
     </div>

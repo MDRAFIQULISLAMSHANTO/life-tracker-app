@@ -45,7 +45,7 @@ export default function TopCategoriesChart({ rows = [], limit = 5, onSelect }) {
                   <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-1)' }}>{row.name}</span>
                   <div className="flex items-center gap-2 shrink-0">
                     {delta === null ? (
-                      <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-3)' }}>New</span>
+                      <span className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>New</span>
                     ) : delta !== 0 && (
                       <span className="flex items-center text-[11px] font-bold tabular-nums" style={{ color: up ? 'var(--danger)' : 'var(--success)' }}>
                         <DeltaIcon className="w-3 h-3" aria-hidden />

@@ -328,7 +328,7 @@ export function HabitGroups({ habits, dateKey, onEdit }) {
       {groups.map(([group, items]) => (
         <Card key={group} className="flex flex-col gap-2">
           <h3
-            className="mb-1 text-[10px] font-bold uppercase tracking-widest"
+            className="mb-1 text-xs font-semibold"
             style={{ color: 'var(--text-3)' }}
           >
             {group}

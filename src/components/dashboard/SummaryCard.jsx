@@ -46,10 +46,8 @@ function SummaryCard({ title, value, change, changeType, icon: Icon, sensitive =
 
   const card = (
     <div
-      className="glass-card h-full transition-all duration-200"
+      className="glass-card h-full"
       style={{ padding: '1.1rem' }}
-      onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)' }}
-      onMouseLeave={(e) => { e.currentTarget.style.transform = '' }}
     >
       <div className="flex items-start justify-between mb-3">
         <div
@@ -65,7 +63,7 @@ function SummaryCard({ title, value, change, changeType, icon: Icon, sensitive =
           </div>
         )}
       </div>
-      <p className="text-[10px] font-bold mb-1 uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>{title}</p>
+      <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-3)' }}>{title}</p>
       <p className="text-base sm:text-lg font-extrabold tabular-nums tracking-tight truncate" style={{ color: 'var(--text-1)' }}>{sensitive ? mask(value) : value}</p>
       {spark && <Sparkline points={spark} color={sparkColor} />}
     </div>

@@ -1,10 +1,12 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { OPEN_AI } from './openAi'
 import { createPortal } from 'react-dom'
 import { Sparkles, X, Send, AlertCircle, Loader2, ChevronDown, Mic, MicOff, Camera, Paperclip, FileText, CheckCheck } from 'lucide-react'
 import { useFinance } from '../../context/FinanceContext'
-import { formatCurrency } from '../../utils/formatters'
+import { monthLabel } from '../../utils/formatters'
+import { useMoney } from '../../context/PrivacyContext'
 import { applyAction, captureContext, fileToPayload, photoToPayload, postAI, resolveAction } from '../../lib/aiClient'
 import ImportSheet from '../finance/ImportSheet'
 import useSpeech from '../../hooks/useSpeech'
@@ -73,14 +75,14 @@ function Message({ msg, onDiscard, onAddAll }) {
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-3`}>
       {!isUser && (
         <div className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mr-2 mt-0.5"
-          style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+          style={{ background: 'var(--accent-fill)' }}>
           <Sparkles className="w-3.5 h-3.5 text-white" />
         </div>
       )}
       <div
         className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${isUser ? 'rounded-tr-md' : 'rounded-tl-md'}`}
         style={isUser
-          ? { background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', color: '#fff' }
+          ? { background: 'var(--accent-fill)', color: '#fff' }
           : { background: 'var(--input-bg)', color: 'var(--text-1)', border: '1px solid var(--card-border)' }
         }
       >
@@ -115,32 +117,33 @@ function Message({ msg, onDiscard, onAddAll }) {
 }
 
 function FinanceSummaryCard({ ctx, currency }) {
+  const money = useMoney()
   if (!ctx || ctx.monthIncome === 0 && ctx.monthExpense === 0) return null
 
   const savingsColor = ctx.savingsRate >= 20 ? '#22c55e' : ctx.savingsRate >= 0 ? '#f59e0b' : '#ef4444'
 
   return (
     <div className="mx-3 mb-3 p-3.5 rounded-2xl" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
-      <p className="text-xs font-bold mb-2.5 uppercase tracking-wide" style={{ color: 'var(--text-3)' }}>
-        {ctx.ledgerMonth} Snapshot
+      <p className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-3)' }}>
+        {monthLabel(ctx.ledgerMonth)}
       </p>
       <div className="grid grid-cols-3 gap-2">
         <div className="text-center">
           <p className="text-xs font-medium mb-0.5" style={{ color: 'var(--text-3)' }}>Income</p>
           <p className="text-sm font-extrabold" style={{ color: '#22c55e' }}>
-            {formatCurrency(ctx.monthIncome, currency)}
+            {money(ctx.monthIncome, currency)}
           </p>
         </div>
         <div className="text-center">
           <p className="text-xs font-medium mb-0.5" style={{ color: 'var(--text-3)' }}>Expenses</p>
           <p className="text-sm font-extrabold" style={{ color: '#ef4444' }}>
-            {formatCurrency(ctx.monthExpense, currency)}
+            {money(ctx.monthExpense, currency)}
           </p>
         </div>
         <div className="text-center">
           <p className="text-xs font-medium mb-0.5" style={{ color: 'var(--text-3)' }}>Net</p>
           <p className="text-sm font-extrabold" style={{ color: savingsColor }}>
-            {formatCurrency(ctx.monthNet, currency)}
+            {money(ctx.monthNet, currency)}
           </p>
         </div>
       </div>
@@ -169,6 +172,11 @@ export default function AiAdvisor() {
   const { currency, monthIncome, monthExpense, monthNet, accounts, loans, expenseByCategory, transactions, ledgerMonthKey } = finance
 
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener(OPEN_AI, show)
+    return () => window.removeEventListener(OPEN_AI, show)
+  }, [])
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -214,7 +222,7 @@ export default function AiAdvisor() {
   useEffect(() => {
     if (open && messages.length === 0) {
       const greeting = monthIncome > 0 || monthExpense > 0
-        ? `Hi! I'm Livio AI, your personal financial advisor. I can see your ${ledgerMonthKey} data — you've earned ${formatCurrency(monthIncome, currency)} and spent ${formatCurrency(monthExpense, currency)} this month. What would you like to explore?`
+        ? `Hi! I'm Livio AI, your personal financial advisor. I can see your income and spending for ${monthLabel(ledgerMonthKey)}. What would you like to explore?`
         : `Hi! I'm Livio AI, your personal financial advisor. Start tracking your income and expenses in Livio and I'll analyze your patterns, suggest optimizations, and give you personalized advice. What would you like to know?`
       setMessages([{ role: 'assistant', content: greeting }])
     }
@@ -335,37 +343,13 @@ export default function AiAdvisor() {
 
   const floatingUI = (
     <>
-      {/* Floating trigger button — left on mobile (FAB is right), right on desktop */}
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="fixed z-[55] flex items-center justify-center transition-all active:scale-95 left-5 lg:left-5"
-        style={{
-          // Clears the mobile tab bar; drops back down once the tab bar is gone
-          bottom: 'calc(env(safe-area-inset-bottom) + 4.75rem)',
-          width: 42,
-          height: 42,
-          borderRadius: 14,
-          background: '#1a1a1f',
-          border: '1px solid rgba(255,255,255,0.10)',
-          boxShadow: '0 4px 18px rgba(0,0,0,0.45)',
-        }}
-        aria-label={open ? 'Close AI advisor' : 'Open AI advisor'}
-      >
-        {open
-          ? <X className="w-4.5 h-4.5" style={{ color: 'rgba(255,255,255,0.75)' }} />
-          : <Sparkles className="w-4.5 h-4.5" style={{ color: 'rgba(255,255,255,0.75)' }} />
-        }
-      </button>
-
       {/* Chat popup */}
       {open && (
         <div
-          className="fixed z-[55] flex flex-col overflow-hidden shadow-2xl left-3 right-3 lg:right-auto lg:left-4"
+          className="fixed z-[55] flex flex-col overflow-hidden shadow-2xl left-3 right-3 sm:left-auto sm:w-[420px] lg:right-6"
           style={{
-            bottom: 'calc(env(safe-area-inset-bottom) + 4.75rem + 52px)',
-            width: 'auto',
-            maxWidth: 420,
-            height: 'min(560px, calc(100vh - 12rem))',
+            bottom: 'calc(env(safe-area-inset-bottom) + 4.5rem)',
+            height: 'min(600px, calc(100dvh - 9rem))',
             borderRadius: 20,
             background: 'var(--surface)',
             border: '1px solid var(--card-border)',
@@ -376,18 +360,18 @@ export default function AiAdvisor() {
             className="flex items-center gap-3 px-4 py-3 shrink-0"
             style={{
               borderBottom: '1px solid var(--card-border)',
-              background: 'linear-gradient(135deg, rgba(99,102,241,0.08), rgba(139,92,246,0.04))',
+              background: 'var(--surface)',
             }}
           >
             <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+              style={{ background: 'var(--accent-fill)' }}>
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-extrabold text-sm leading-none" style={{ color: 'var(--text-1)' }}>Livio AI</p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>Personal financial advisor</p>
             </div>
-            <button onClick={() => setOpen(false)} className="p-1.5 rounded-xl transition-colors hover:opacity-70">
+            <button onClick={() => setOpen(false)} aria-label="Close the AI chat" className="flex h-11 w-11 items-center justify-center rounded-xl transition-colors hover:opacity-70">
               <ChevronDown className="w-4 h-4" style={{ color: 'var(--text-2)' }} />
             </button>
           </div>
@@ -404,7 +388,7 @@ export default function AiAdvisor() {
               {loading && (
                 <div className="flex items-center gap-2 mb-3">
                   <div className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+                    style={{ background: 'var(--accent-fill)' }}>
                     <Loader2 className="w-3.5 h-3.5 text-white animate-spin" />
                   </div>
                   <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-md text-sm"
@@ -496,7 +480,7 @@ export default function AiAdvisor() {
                 onClick={send}
                 disabled={(!input.trim() && !pending) || loading}
                 className="flex items-center justify-center rounded-xl transition-all active:scale-95 disabled:opacity-40"
-                style={{ width: 42, height: 38, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                style={{ width: 42, height: 38, background: 'var(--accent-fill)' }}
                 aria-label="Send"
               >
                 {loading ? <Loader2 className="w-4 h-4 text-white animate-spin" /> : <Send className="w-4 h-4 text-white" />}

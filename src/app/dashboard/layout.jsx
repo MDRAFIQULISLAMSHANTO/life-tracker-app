@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Sidebar from '../../components/layout/Sidebar'
 import TopBar from '../../components/layout/TopBar'
 import ModuleSwitcher from '../../components/layout/ModuleSwitcher'
+import Search from '../../components/layout/Search'
 import MobileTabBar from '../../components/layout/MobileTabBar'
 import AiAdvisor from '../../components/chat/AiAdvisor'
 import { ContentProvider } from '../../context/ContentContext'
@@ -33,13 +34,7 @@ export default function DashboardLayout({ children }) {
     if (token) router.replace(`/invite/${token}`)
   }, [user, router])
 
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)')
-    const apply = () => setSidebarOpen(mq.matches)
-    apply()
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [])
+  const closeSidebar = useCallback(() => setSidebarOpen(false), [])
 
   return (
     <DashboardTodayProvider>
@@ -53,13 +48,13 @@ export default function DashboardLayout({ children }) {
         <PrivacyProvider>
         <QuickAddProvider>
         <ToastProvider>
-          <div className="app-shell-h flex overflow-hidden bg-light-gradient dark:bg-dark-gradient" style={{ minHeight: 0 }}>
-            <Sidebar isOpen={sidebarOpen} onToggle={() => setSidebarOpen((o) => !o)} />
+          <div className="app-shell-h flex overflow-hidden bg-app" style={{ minHeight: 0 }}>
+            <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-              <TopBar onMenuClick={() => setSidebarOpen((o) => !o)} />
+              <TopBar onMenuClick={() => setSidebarOpen(true)} />
               <main className="scroll-touch min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y">
                 <div
-                  className="container mx-auto w-full max-w-7xl px-3 py-4 sm:px-4 sm:py-6 lg:px-6"
+                  className="container mx-auto w-full max-w-7xl px-3 py-3 sm:px-5 sm:py-5 lg:px-8 lg:py-6"
                   // Clears the mobile tab bar (64px) plus the home indicator
                   style={{ paddingBottom: 'max(1.5rem, calc(env(safe-area-inset-bottom) + 6.5rem))' }}
                 >
@@ -71,6 +66,7 @@ export default function DashboardLayout({ children }) {
             </div>
             <MobileTabBar />
             <AiAdvisor />
+            <Search />
             <ReminderRunner />
             <FirstRunSheet />
           </div>

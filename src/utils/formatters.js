@@ -155,3 +155,6 @@ export const calculatePercentage = (value, total) => {
   if (total === 0) return 0
   return Math.round((value / total) * 100)
 }
+
+/** 2026-12 → Dec 2026 */
+export const monthLabel = (key) => (/^\d{4}-\d{2}$/.test(key || '') ? new Date(`${key}-01T00:00:00Z`).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : key || '')

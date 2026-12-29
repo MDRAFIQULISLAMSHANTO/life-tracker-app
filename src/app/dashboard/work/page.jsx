@@ -96,7 +96,7 @@ export default function ProjectDashboard() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Active projects" link={['All projects', '/dashboard/projects']}>
+        {(w.active.length > 0 || team.projects.length === 0) && <Panel title={team.projects.length ? 'Projects without a team' : 'Active projects'} link={['All projects', '/dashboard/projects']}>
           {w.active.length === 0 && <Nothing>No active projects.</Nothing>}
           {w.active.slice(0, 6).map((p) => (
             <Link key={p.id} href={`/dashboard/projects/${p.id}`} className="block rounded-xl p-3 hover:opacity-90" style={rowStyle}>
@@ -110,9 +110,9 @@ export default function ProjectDashboard() {
               <span className="mt-1.5 block text-xs" style={{ color: 'var(--text-2)' }}>{p.taskCount ? `${p.done} of ${p.taskCount} tasks done` : 'No tasks yet'}</span>
             </Link>
           ))}
-        </Panel>
+        </Panel>}
 
-        <Panel id="tasks" title="My work" link={['All tasks', '/dashboard/tasks']}>
+        <Panel id="tasks" title="My work" link={['All tasks', team.projects.length ? '/dashboard/all-work' : '/dashboard/tasks']}>
           <MyWork own={w.openTasks} />
         </Panel>
 

@@ -6,7 +6,8 @@ import Link from 'next/link'
 import { ArrowLeft, Target } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance } from '../../../context/FinanceContext'
-import { formatCurrency, getCurrencySymbol } from '../../../utils/formatters'
+import { getCurrencySymbol, monthLabel } from '../../../utils/formatters'
+import { useMoney, HideAmounts } from '../../../context/PrivacyContext'
 import BudgetStatus from '../../../components/dashboard/BudgetStatus'
 
 const BudgetBarChart = dynamic(() => import('../../../components/charts/BudgetBarChart'), { ssr: false,
@@ -14,6 +15,7 @@ const BudgetBarChart = dynamic(() => import('../../../components/charts/BudgetBa
 })
 
 export default function BudgetPage() {
+  const formatCurrency = useMoney()
   const { user, loading } = useAuth()
   const { currency, ledgerMonthKey, budgetRowsFull, setBudgetForCategory, clearBudgetForCategory } = useFinance()
 
@@ -48,17 +50,17 @@ export default function BudgetPage() {
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--text-1)' }}>Budgets</h1>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-2)' }}>
-              {ledgerMonthKey} · {getCurrencySymbol(currency)} {currency}
+              {monthLabel(ledgerMonthKey)} · {getCurrencySymbol(currency)} {currency}
             </p>
           </div>
         </div>
       </div>
 
       {/* Chart */}
-      {chartRows.length > 0 && <BudgetBarChart rows={chartRows} currency={currency} />}
+      {chartRows.length > 0 && <HideAmounts><BudgetBarChart rows={chartRows} currency={currency} /></HideAmounts>}
 
       {/* Progress summary */}
-      {budgetRows.length > 0 && <BudgetStatus budgets={budgetRows} currency={currency} />}
+      {budgetRows.length > 0 && <HideAmounts><BudgetStatus budgets={budgetRows} currency={currency} /></HideAmounts>}
 
       {msg.text && (
         <p className="text-sm font-semibold" style={{ color: msg.ok ? 'var(--success)' : 'var(--danger)' }}>{msg.text}</p>
@@ -77,7 +79,7 @@ export default function BudgetPage() {
             <thead>
               <tr style={{ borderBottom: '1px solid var(--card-border)' }}>
                 {['Category', 'Spent', 'Budget', 'Status', ''].map((h) => (
-                  <th key={h} className={`py-3 px-4 font-bold text-xs uppercase tracking-wide text-left ${h === '' ? 'text-right' : ''}`}
+                  <th key={h} className={`py-3 px-4 font-bold text-xs text-left ${h === '' ? 'text-right' : ''}`}
                     style={{ color: 'var(--text-3)' }}>{h}</th>
                 ))}
               </tr>

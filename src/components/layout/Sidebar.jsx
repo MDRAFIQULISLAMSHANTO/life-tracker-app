@@ -1,131 +1,67 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import Logo from '../common/Logo'
-
 import { HelpCircle, Settings, X } from 'lucide-react'
+import { SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { isActivePath, moduleFor } from '../../lib/modules'
+import { projectColors } from '../../modules/project/colors'
+import { useTeamProjects } from '../../modules/project/TeamProjectsContext'
+import Logo from '../common/Logo'
+import { IconButton } from '../ui'
 import { ICONS } from './moduleIcons'
 import ModuleSwitcher from './ModuleSwitcher'
+import { SearchButton } from './Search'
 
-function Sidebar({ isOpen, onToggle }) {
+const FOOT = [
+  { icon: Settings, label: 'Settings', path: '/dashboard/settings' },
+  { icon: HelpCircle, label: 'Help', path: '/contact' },
+]
+
+export default function Sidebar({ isOpen, onClose }) {
   const pathname = usePathname()
-
-  const handleNavClick = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      onToggle()
-    }
-  }
-
   const current = moduleFor(pathname)
+  const { projects } = useTeamProjects()
+  const colors = projectColors(projects)
+  const open = projects.filter((p) => p.status !== 'done').sort((a, b) => a.name.localeCompare(b.name))
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [isOpen, onClose])
+
+  const item = ({ path, label, ...rest }) => <SideNavItem key={path} as={Link} href={path} label={label} isSelected={isActivePath(pathname, path)} onClick={onClose} {...rest} />
 
   return (
     <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
-          onClick={onToggle}
-          aria-hidden
-        />
-      )}
-
-      <aside
-        className={`
-          fixed lg:static inset-y-0 left-0 z-50 flex h-[100dvh] min-h-0
-          w-[min(100vw-2rem,16rem)] max-w-[85vw]
-          transform flex-col transition-transform duration-300 ease-out sm:w-64
-          glass-sidebar border-r border-glass lg:h-full
-          ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-        `}
-        style={{ borderColor: 'var(--card-border)' }}
-      >
-        {/* Logo — top padding clears the notch when running standalone on iOS */}
-        <div
-          className="flex items-center justify-between px-4 sm:px-5"
-          style={{
-            borderBottom: '1px solid var(--card-border)',
-            paddingTop: 'max(1.25rem, env(safe-area-inset-top))',
-            paddingBottom: '1.25rem',
-          }}
-        >
-          <Logo height={44} />
-          <button
-            type="button"
-            onClick={onToggle}
-            className="lg:hidden rounded-xl p-2 transition-colors"
-            style={{ color: 'var(--text-2)' }}
-            aria-label="Close menu"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      {isOpen && <div className="fixed inset-0 z-40 lg:hidden" style={{ background: 'rgba(8,10,16,0.55)' }} onClick={onClose} aria-hidden />}
+      {/* Closed on a phone, it is hidden from the keyboard and screen readers too. */}
+      <aside className={`glass-sidebar fixed inset-y-0 left-0 z-50 flex h-[100dvh] min-h-0 w-[min(85vw,17rem)] flex-col transition-[transform,visibility] duration-200 ease-out lg:visible lg:static lg:h-full lg:w-64 lg:translate-x-0 print:hidden ${isOpen ? 'translate-x-0' : 'invisible -translate-x-full'}`}>
+        <div className="flex items-center justify-between px-4 pb-2" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+          <Link href="/dashboard" onClick={onClose} aria-label="Livio home"><Logo height={38} /></Link>
+          <span className="lg:hidden"><IconButton icon={X} label="Close menu" onClick={onClose} /></span>
         </div>
-
-        {/* Nav */}
-        <nav className="scroll-touch min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-3 sm:p-4">
-          <ModuleSwitcher onNavigate={handleNavClick} />
-          {current.groups.map((group) => (
-            <div key={group.label}>
-              <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
-                {group.label}
-              </p>
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = ICONS[item.icon]
-                  const isActive = isActivePath(pathname, item.path)
-                  return (
-                    <Link
-                      key={item.path}
-                      href={item.path}
-                      onClick={handleNavClick}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-150 active:scale-[0.98] ${
-                        isActive ? 'nav-item-active' : 'nav-item-idle'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5 shrink-0" aria-hidden />
-                      <span className="font-semibold text-sm">{item.label}</span>
-                      {isActive && <span className="ml-auto h-1.5 w-1.5 rounded-full" style={{ background: 'currentColor' }} />}
-                    </Link>
-                  )
-                })}
-              </div>
-            </div>
+        <nav aria-label="Main" className="scroll-touch flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-3">
+          <SearchButton className="hidden lg:flex" />
+          <ModuleSwitcher onNavigate={onClose} />
+          {current.groups.map((g) => (
+            <SideNavSection key={g.label} title={g.label} isHeaderHidden={current.groups.length === 1}>
+              {g.items.map((i) => item({ path: i.path, label: i.label, icon: ICONS[i.icon] }))}
+            </SideNavSection>
           ))}
+          {current.id === 'project' && open.length > 0 && (
+            <SideNavSection title="Open projects">
+              {open.map((p) => item({ path: `/dashboard/projects/${p.id}`, label: p.name, icon: <span className="flex h-5 w-5 items-center justify-center"><span className="h-2.5 w-2.5 rounded-full" style={{ background: colors.get(p.id) }} /></span> }))}
+            </SideNavSection>
+          )}
         </nav>
-
-        {/* Bottom links */}
-        <div
-          className="space-y-0.5 p-3 lg:p-4"
-          style={{
-            borderTop: '1px solid var(--card-border)',
-            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
-          }}
-        >
-          {[
-            { icon: Settings, label: 'Settings', path: '/dashboard/settings' },
-            { icon: HelpCircle, label: 'Help', path: '/contact' },
-          ].map(({ icon: Icon, label, path }) => {
-            const isActive = pathname === path
-            return (
-              <Link
-                key={path}
-                href={path}
-                onClick={handleNavClick}
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-150 ${
-                  isActive ? 'nav-item-active' : 'nav-item-idle'
-                }`}
-              >
-                <Icon className="h-5 w-5 shrink-0" aria-hidden />
-                <span className="font-semibold text-sm">{label}</span>
-              </Link>
-            )
-          })}
+        <div className="border-t p-3" style={{ borderColor: 'var(--card-border)', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+          {FOOT.map(item)}
         </div>
       </aside>
     </>
   )
 }
-
-export default Sidebar

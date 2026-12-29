@@ -167,7 +167,7 @@ function Tasks() {
             <Card key={label} className="flex flex-col gap-2">
               <div className="mb-1 flex items-baseline gap-2">
                 <h3
-                  className="text-[10px] font-bold uppercase tracking-widest"
+                  className="text-xs font-semibold"
                   style={{ color: label === 'Overdue' ? '#ef4444' : 'var(--text-3)' }}
                 >
                   {label}

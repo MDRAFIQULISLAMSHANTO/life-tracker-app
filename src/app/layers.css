@@ -1,0 +1,3 @@
+/* Loaded first: later layers win. Tailwind's utilities stay outside every
+   layer, so a class on a component always beats the component's own style. */
+@layer reset, tw-preflight, astryx-base, astryx-theme;

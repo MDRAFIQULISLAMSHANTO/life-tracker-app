@@ -135,7 +135,7 @@ function stackHeight(n) { return n > 0 ? CARD_H + Math.max(0, n - 1) * (CARD_H -
 
 export default function WalletCard({ accountBalances, totalBalance, currency, formatCurrency, monthNet = 0, monthIncome = 0, periodLabel = 'this month' }) {
   const router = useRouter()
-  const [themeIdx,  setThemeIdx]  = useState(3)
+  const [themeIdx,  setThemeIdx]  = useState(9)
   // Shared with the rest of the dashboard: one eye hides every figure.
   const { revealed, setRevealed } = usePrivacy()
 

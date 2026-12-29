@@ -22,7 +22,7 @@ const boxStyle = { background: 'var(--card-bg)', border: '1px solid var(--card-b
 function L({ label, children, wide }) {
   return (
     <label className={wide ? 'col-span-2' : ''}>
-      <span className="block text-[10px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--text-3)' }}>{label}</span>
+      <span className="block text-xs font-semibold mb-0.5" style={{ color: 'var(--text-3)' }}>{label}</span>
       {children}
     </label>
   )
