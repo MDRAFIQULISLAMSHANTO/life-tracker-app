@@ -86,7 +86,7 @@ function InstallAppSection() {
           <ol className="space-y-2 text-sm" style={{ color: 'var(--text-2)' }}>
             <li className="flex items-start gap-2"><span className="font-bold text-xs w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'rgba(var(--accent-rgb),0.15)', color: 'var(--accent)' }}>1</span>Open this page in Safari</li>
             <li className="flex items-start gap-2"><span className="font-bold text-xs w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'rgba(var(--accent-rgb),0.15)', color: 'var(--accent)' }}>2</span>Tap the Share button (box with arrow)</li>
-            <li className="flex items-start gap-2"><span className="font-bold text-xs w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'rgba(var(--accent-rgb),0.15)', color: 'var(--accent)' }}>3</span>Tap "Add to Home Screen"</li>
+            <li className="flex items-start gap-2"><span className="font-bold text-xs w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'rgba(var(--accent-rgb),0.15)', color: 'var(--accent)' }}>3</span>Tap &quot;Add to Home Screen&quot;</li>
           </ol>
         </div>
       ) : (

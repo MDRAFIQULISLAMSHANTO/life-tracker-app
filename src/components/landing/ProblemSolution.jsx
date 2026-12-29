@@ -98,7 +98,7 @@ export default function ProblemSolution() {
             The problems you face
           </h2>
           <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto">
-            Managing your life shouldn't be this complicated
+            Managing your life shouldn&apos;t be this complicated
           </p>
         </div>
 

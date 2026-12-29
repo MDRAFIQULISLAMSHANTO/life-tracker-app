@@ -319,7 +319,7 @@ export function TaskFormSheet({ open, onClose, task, defaultDate, defaultProject
           hint="Puts it in that day's Top 3 on the Daily plan, linked to this task"
         >
           <Select value={planWhen} onChange={(e) => setPlanWhen(e.target.value)}>
-            <option value="none">Don't add to a plan</option>
+            <option value="none">Don&apos;t add to a plan</option>
             <option value="today">Top 3 — today</option>
             <option value="tomorrow">Top 3 — tomorrow</option>
           </Select>

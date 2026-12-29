@@ -234,7 +234,7 @@ export function ContentProvider({ children }) {
       },
       'library'
     )
-  }, [uid, owner])
+  }, [uid, owner, libraryCacheKey])
 
   const value = useMemo(() => {
     const pageBySlug = {}

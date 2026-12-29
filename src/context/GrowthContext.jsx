@@ -241,6 +241,7 @@ export function GrowthProvider({ children }) {
     }
   }, [state, uid, hydratedUid])
 
+  const owner = isOwner(user)
   useEffect(() => {
     if (!uid || hydratedUid !== uid) return () => {}
     const unsub = subscribeUserPayloadDoc({
@@ -251,7 +252,7 @@ export function GrowthProvider({ children }) {
           remoteReadyRef.current = true
           if (!seededCloudRef.current) {
             seededCloudRef.current = true
-            const seed = isOwner(user) ? buildOwnerSeed() : buildDefaultSeed()
+            const seed = owner ? buildOwnerSeed() : buildDefaultSeed()
             // Seed ON TOP of current state, which promotes this device's local
             // cache into the first cloud doc — the only migration path for data
             // that has so far lived in IndexedDB alone. Safe because this effect
@@ -273,7 +274,7 @@ export function GrowthProvider({ children }) {
         let next = normalize(payload)
         // Cloud doc exists but was never seeded (e.g. created by an older build)
         if (!next.seededWith) {
-          const seed = isOwner(user) ? buildOwnerSeed() : buildDefaultSeed()
+          const seed = owner ? buildOwnerSeed() : buildDefaultSeed()
           next = normalize({ ...next, ...seed })
         }
         if (JSON.stringify(next) === JSON.stringify(stateRef.current)) return
@@ -282,7 +283,7 @@ export function GrowthProvider({ children }) {
       },
     })
     return unsub
-  }, [uid, user?.email, hydratedUid])
+  }, [uid, owner, hydratedUid])
 
   // One-time fold-in of the legacy trackers collection
   useEffect(() => {

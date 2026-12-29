@@ -131,7 +131,7 @@ export default function DashboardPreview() {
                   Hey there! Welcome back
                 </h3>
                 <p className="text-muted mt-1">
-                  Here's your overview for today
+                  Here&apos;s your overview for today
                 </p>
               </div>
               <button className="hidden sm:flex px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">

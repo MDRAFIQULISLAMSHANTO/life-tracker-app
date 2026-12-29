@@ -226,14 +226,14 @@ export default function AiAdvisor() {
         : `Hi! I'm Livio AI, your personal financial advisor. Start tracking your income and expenses in Livio and I'll analyze your patterns, suggest optimizations, and give you personalized advice. What would you like to know?`
       setMessages([{ role: 'assistant', content: greeting }])
     }
-  }, [open])
+  }, [open, messages.length, monthIncome, monthExpense, ledgerMonthKey])
 
   useEffect(() => {
     if (open) {
       setTimeout(scrollToBottom, 80)
       setTimeout(() => inputRef.current?.focus(), 150)
     }
-  }, [open, messages])
+  }, [open, messages, scrollToBottom])
 
   const sendMessage = useCallback(async (text) => {
     const content = (text || input).trim()
