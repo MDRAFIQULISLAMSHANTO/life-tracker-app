@@ -8,7 +8,8 @@ import { STATUS, isOpen } from './model'
 
 /**
  * Changing a status, from a menu or by dragging. Shows the new status at once
- * and goes back, with a message, when the server refuses.
+ * and goes back, with a message, when the server refuses. Without a project,
+ * every task must carry its own `projectId`.
  */
 export function useSetStatus(projectId) {
   const { show } = useToast()
@@ -21,7 +22,7 @@ export function useSetStatus(projectId) {
   const send = async (t, status, why) => {
     setPending((p) => ({ ...p, [t.id]: { status, version: t.version } }))
     try {
-      await teamApi('PATCH', `/projects/${projectId}/tasks/${t.id}`, { version: t.version, status, ...(why ? { reason: why } : {}) })
+      await teamApi('PATCH', `/projects/${t.projectId || projectId}/tasks/${t.id}`, { version: t.version, status, ...(why ? { reason: why } : {}) })
       return true
     } catch (e) {
       setPending(({ [t.id]: gone, ...rest }) => rest)

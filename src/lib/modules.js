@@ -53,9 +53,10 @@ export const MODULES = [
     groups: [
       { label: 'Projects', items: [
         { icon: 'dashboard', label: 'Dashboard', path: '/dashboard/work' },
+        { icon: 'tasks', label: 'All tasks', path: '/dashboard/all-work', tab: true, short: 'Tasks' },
         { icon: 'projects', label: 'Projects', path: '/dashboard/projects', tab: true },
         { icon: 'invoices', label: 'Invoices', path: '/dashboard/invoices', tab: true },
-        { icon: 'clients', label: 'Clients', path: '/dashboard/clients', tab: true },
+        { icon: 'clients', label: 'Clients', path: '/dashboard/clients' },
       ] },
     ],
     extra: [],

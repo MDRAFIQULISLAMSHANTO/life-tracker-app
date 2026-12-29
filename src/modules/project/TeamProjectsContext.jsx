@@ -12,18 +12,20 @@ const Context = createContext(EMPTY)
 
 /**
  * One listener per project I'm in. A project where I can't open this kind of
- * item refuses its own listener and leaves the others alone. `make` is stable.
+ * item refuses its own listener and leaves the others alone. `make` gets the
+ * collection, me and the project, and returns a query or one document. It runs
+ * again only when a project, its `tag` or `label` changes.
  */
-export function usePerProject(uid, projects, name, make) {
+export function usePerProject(uid, projects, name, make, label = '') {
   const mine = projects.filter((p) => p.memberIds.includes(uid))
-  const key = uid ? `${uid}:${name}:${mine.map((p) => p.id).sort().join()}` : ''
+  const key = uid ? `${uid}:${name}:${label}:${mine.map((p) => `${p.id}${p.tag || ''}`).sort().join()}` : ''
   const [state, setState] = useState({ key: '', lists: {}, failed: false })
   useEffect(() => {
     setState({ key, lists: {}, failed: false })
     if (!key) return undefined
     const stops = mine.map((p) => onSnapshot(
-      make(collection(db, 'projects', p.id, name), uid),
-      (s) => setState((v) => (v.key === key ? { ...v, lists: { ...v.lists, [p.id]: s.docs.map((d) => ({ id: d.id, ...d.data() })) } } : v)),
+      make(collection(db, 'projects', p.id, name), uid, p),
+      (s) => setState((v) => (v.key === key ? { ...v, lists: { ...v.lists, [p.id]: (s.docs || [s]).filter((d) => d.exists()).map((d) => ({ id: d.id, ...d.data() })) } } : v)),
       (e) => setState((v) => (v.key === key ? { ...v, lists: { ...v.lists, [p.id]: [] }, failed: v.failed || e?.code !== 'permission-denied' } : v))))
     return () => stops.forEach((stop) => stop())
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -31,6 +33,7 @@ export function usePerProject(uid, projects, name, make) {
   const names = mine.map((p) => p.name).join()
   return useMemo(() => ({
     failed: state.failed,
+    loading: mine.some((p) => state.key !== key || !state.lists[p.id]),
     items: state.key === key ? mine.flatMap((p) => (state.lists[p.id] || []).map((t) => ({ ...t, projectId: p.id, projectName: p.name, prefix: p.taskPrefix }))) : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [state, key, names])
